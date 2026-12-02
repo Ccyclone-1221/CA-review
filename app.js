@@ -380,6 +380,8 @@
   var fadeArmed = false;
   var pendingNavParts = null;
   var TAB_MS = 200;
+  var setSlide = false;
+  var shownSetId = null;
 
   function tabOf(parts) {
     var head = parts[0] || "";
@@ -589,8 +591,55 @@
     box.addEventListener("click", function (ev) {
       var btn = ev.target.closest("button[data-set]");
       if (!btn) return;
-      location.hash = setHomeHash(btn.getAttribute("data-set"));
+      var next = btn.getAttribute("data-set");
+      if (!next || next === shownSetId) return;
+      setSlide = true;
+      location.hash = setHomeHash(next);
     });
+  }
+
+  function bindHomeActions(ids) {
+    var root = viewRoot();
+    var start = root.querySelector("#btn-start");
+    var random = root.querySelector("#btn-random");
+    if (start) {
+      start.onclick = function () {
+        if (ids[0]) location.hash = "#/q/" + encodeURIComponent(ids[0]);
+      };
+    }
+    if (random) {
+      random.onclick = function () {
+        if (!ids.length) return;
+        var pick = ids[Math.floor(Math.random() * ids.length)];
+        location.hash = "#/q/" + encodeURIComponent(pick);
+      };
+    }
+  }
+
+  function updateSetSelection(currentId) {
+    var buttons = viewRoot().querySelectorAll(".set-switch button[data-set]");
+    for (var i = 0; i < buttons.length; i++) {
+      var on = buttons[i].getAttribute("data-set") === currentId;
+      buttons[i].setAttribute("aria-selected", on ? "true" : "false");
+    }
+  }
+
+  function setListHtml(pack, animate) {
+    var items = pack.problems.map(function (p, index) {
+      return problemRow(p, index, animate);
+    }).join("");
+    return '<h3 class="set-heading">' + escapeHtml(pack.label) + "</h3>" + items;
+  }
+
+  function paintSetList(pack, animate) {
+    var list = viewRoot().querySelector("#set-list");
+    if (!list) return;
+    list.classList.remove("is-sliding");
+    if (animate) {
+      list.offsetWidth;
+      list.classList.add("is-sliding");
+    }
+    list.innerHTML = setListHtml(pack, animate);
   }
 
   function scoreHtml(points) {
@@ -615,10 +664,11 @@
     return '<div class="problem-kicker">' + text + (needsPaper(p) ? paperMark() : "") + "</div>";
   }
 
-  function problemRow(p, index) {
+  function problemRow(p, index, animate) {
     var flag = isFlagged(p.id) ? '<span class="flag">会再错</span>' : "";
     var href = "#/q/" + encodeURIComponent(p.id);
-    return '<div class="problem">' +
+    var motion = animate ? ' style="--i:' + index + '"' : "";
+    return '<div class="problem"' + motion + ">" +
       '<div class="problem-main">' +
         '<div class="problem-top">' +
           '<div class="problem-title"><strong>第 ' + (index + 1) + " 题</strong>" + flag + "</div>" +
@@ -632,18 +682,20 @@
     "</div>";
   }
 
-  function listItem(href, titleHtml, metaHtml, action) {
-    return '<a class="item" href="' + href + '">' +
-      '<div class="item-main"><div class="item-title">' + titleHtml + "</div>" +
-      (metaHtml ? '<div class="muted">' + metaHtml + "</div>" : "") +
-      "</div>" +
-      '<span class="btn secondary">' + action + "</span></a>";
+  function readRow(href, titleHtml) {
+    return '<div class="entry">' +
+      '<div class="entry-title">' + titleHtml + "</div>" +
+      '<a class="btn secondary read" href="' + href + '">阅读</a>' +
+    "</div>";
   }
 
   async function renderHome(setId) {
     var gen = ++renderGen;
+    var animateThis = setSlide;
+    setSlide = false;
     var wanted = setId || DEFAULT_SET;
-    showStatus('<p class="muted">正在载入题目……</p>');
+    var keepShell = !!(document.querySelector(".practice-home") && document.querySelector("#set-list"));
+    if (!keepShell) showStatus('<p class="muted">正在载入题目……</p>');
     try {
       var sets = await loadAllSets();
       if (gen !== renderGen) return;
@@ -651,30 +703,29 @@
       var current = known ? wanted : DEFAULT_SET;
       var pack = null;
       for (var i = 0; i < sets.length; i++) if (sets[i].id === current) pack = sets[i];
-      var items = pack.problems.map(function (p, index) {
-        return problemRow(p, index);
-      }).join("");
       var ids = pack.problems.map(function (p) { return p.id; });
+      var animate = animateThis && !prefersReducedMotion() && shownSetId && shownSetId !== current && !!document.querySelector("#set-list");
+      if (document.querySelector(".practice-home") && document.querySelector("#set-list")) {
+        updateSetSelection(current);
+        paintSetList(pack, animate);
+        shownSetId = current;
+        bindHomeActions(ids);
+        return;
+      }
       if (!commitView(
         '<section class="lead practice-home">' +
-          "<h2>今日练习</h2>" +
+          '<h2 class="page-title">今日练习</h2>' +
           renderSwitcher(sets, current) +
           '<div class="actions">' +
             '<button type="button" id="btn-start">从第一题开始</button>' +
             '<button type="button" class="secondary" id="btn-random">随机抽一题</button>' +
           "</div>" +
         "</section>" +
-        '<section class="work-list"><h3 class="set-heading">' + escapeHtml(pack.label) + "</h3>" + items + "</section>",
+        '<section class="work-list set-list" id="set-list">' + setListHtml(pack, false) + "</section>",
         gen)) return;
+      shownSetId = current;
       bindSwitcher();
-      viewRoot().querySelector("#btn-start").onclick = function () {
-        if (ids[0]) location.hash = "#/q/" + encodeURIComponent(ids[0]);
-      };
-      viewRoot().querySelector("#btn-random").onclick = function () {
-        if (!ids.length) return;
-        var pick = ids[Math.floor(Math.random() * ids.length)];
-        location.hash = "#/q/" + encodeURIComponent(pick);
-      };
+      bindHomeActions(ids);
     } catch (err) {
       if (gen !== renderGen) return;
       commitView('<p class="err">载入失败：' + escapeHtml(err.message) + "</p>", gen);
@@ -794,13 +845,11 @@
       var cards = await loadCards();
       if (gen !== renderGen) return;
       var items = cards.map(function (c) {
-        var meta = escapeHtml(c.type_label) + (c.ca1_ref ? " · " + escapeHtml(c.ca1_ref) : "");
-        return listItem("#/cards/" + encodeURIComponent(c.id), "<strong>" + escapeHtml(plainTitle(c.title)) + "</strong>", meta, "阅读");
+        return readRow("#/cards/" + encodeURIComponent(c.id), "<strong>" + escapeHtml(plainTitle(c.title)) + "</strong>");
       }).join("");
       commitView(
-        '<section class="lead">' +
-          "<h2>步骤卡</h2>" +
-          "<p>先读步骤，再去做对应的练习题。卡片讲的是「拿到题之后怎么写」，不能代替你在纸上算。</p>" +
+        '<section class="lead title-only">' +
+          '<h2 class="page-title">步骤卡</h2>' +
         "</section>" +
         '<section class="work-list">' + items + "</section>",
         gen);
@@ -879,9 +928,8 @@
     if (!cards.length) {
       return '<p class="muted">没有找到匹配的步骤卡。可换个关键词，或先看<a href="#/cards">全部步骤卡</a>。</p>';
     }
-    return "<h3>检索结果（" + cards.length + "）</h3>" + cards.map(function (c) {
-      var meta = escapeHtml(c.type_label) + (c.ca1_ref ? " · " + escapeHtml(c.ca1_ref) : "");
-      return listItem("#/cards/" + encodeURIComponent(c.id), "<strong>" + escapeHtml(plainTitle(c.title)) + "</strong>", meta, "阅读");
+    return "<h3>检索结果</h3>" + cards.map(function (c) {
+      return readRow("#/cards/" + encodeURIComponent(c.id), "<strong>" + escapeHtml(plainTitle(c.title)) + "</strong>");
     }).join("");
   }
 
@@ -897,8 +945,7 @@
       }).join("");
       if (!commitView(
         '<section class="lead">' +
-          "<h2>查步骤</h2>" +
-          "<p>按题型或关键词检索步骤卡。这里只查「拿到题之后怎么写」，<strong>不会代写，也不会给出题目答案</strong>。</p>" +
+          '<h2 class="page-title">查步骤</h2>' +
           '<div class="chip-row" id="type-chips">' +
             '<button type="button" class="chip" data-type="" aria-pressed="true">全部题型</button>' +
             chips +

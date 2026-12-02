@@ -667,6 +667,7 @@ footer {
   font-size: 0.82rem;
   font-weight: 650;
   line-height: 1.2;
+  box-shadow: inset 0 3px 0 transparent;
 }
 
 .tabbar a:hover { text-decoration: none; color: var(--pine); }
@@ -676,6 +677,10 @@ footer {
 .tabbar a[aria-current="page"] {
   color: var(--pine);
   box-shadow: inset 0 3px 0 var(--pine);
+}
+
+.tabbar.is-switching a {
+  transition: color 200ms ease, box-shadow 200ms ease, background-color 200ms ease;
 }
 
 .tabbar a:focus-visible { outline-color: var(--pine); }
@@ -688,7 +693,39 @@ footer {
   stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
+  transform: scale(1);
+  transform-origin: center;
 }
+
+.tabbar a[aria-current="page"] .tab-icon {
+  transform: scale(1.12);
+}
+
+.tabbar.is-switching .tab-icon {
+  transition: transform 200ms ease;
+}
+
+#app.tab-fading { position: relative; }
+
+.tab-layer-in { opacity: 0; }
+
+.tab-layer-out {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  opacity: 1;
+  pointer-events: none;
+}
+
+.tab-layer-in.is-shown,
+.tab-layer-out.is-gone {
+  transition: opacity 200ms ease;
+}
+
+.tab-layer-in.is-shown { opacity: 1; }
+
+.tab-layer-out.is-gone { opacity: 0; }
 
 @media (max-width: 719px) {
   .chip-row {
@@ -729,4 +766,10 @@ footer {
 
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; }
+  .tabbar.is-switching a,
+  .tabbar.is-switching .tab-icon,
+  .tab-layer-in.is-shown,
+  .tab-layer-out.is-gone {
+    transition: none !important;
+  }
 }

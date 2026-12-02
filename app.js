@@ -375,6 +375,23 @@
     return "#/set/" + encodeURIComponent(setId);
   }
 
+  var currentTab = null;
+  var crossfadeTab = false;
+  var fadeArmed = false;
+  var pendingNavParts = null;
+  var TAB_MS = 200;
+
+  function tabOf(parts) {
+    var head = parts[0] || "";
+    if (head === "cards") return "cards";
+    if (head === "search") return "search";
+    return "practice";
+  }
+
+  function prefersReducedMotion() {
+    return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
   function updateNav(parts) {
     var head = parts[0] || "";
     var onCards = head === "cards";
@@ -386,6 +403,67 @@
       if (current) links[i].setAttribute("aria-current", "page");
       else links[i].removeAttribute("aria-current");
     }
+  }
+
+  function viewRoot() {
+    return app.querySelector(".tab-layer-in") || app;
+  }
+
+  function showStatus(html) {
+    if (fadeArmed) return;
+    app.innerHTML = html;
+  }
+
+  function finishTabLayers(token) {
+    if (token !== renderGen) return;
+    var liveIn = app.querySelector(".tab-layer-in");
+    if (!liveIn) return;
+    var liveOut = app.querySelector(".tab-layer-out");
+    if (liveOut) liveOut.remove();
+    while (liveIn.firstChild) app.insertBefore(liveIn.firstChild, liveIn);
+    liveIn.remove();
+    app.classList.remove("tab-fading");
+    app.style.pointerEvents = "";
+    var bar = document.querySelector(".tabbar");
+    if (bar) bar.classList.remove("is-switching");
+  }
+
+  function commitView(html, gen) {
+    if (gen !== renderGen) return false;
+    var animate = fadeArmed;
+    fadeArmed = false;
+    var bar = document.querySelector(".tabbar");
+    if (!animate) {
+      if (bar) bar.classList.remove("is-switching");
+      app.classList.remove("tab-fading");
+      app.style.pointerEvents = "";
+      app.innerHTML = html;
+      if (pendingNavParts) {
+        updateNav(pendingNavParts);
+        pendingNavParts = null;
+      }
+      return true;
+    }
+    var previous = app.innerHTML;
+    app.classList.add("tab-fading");
+    app.style.pointerEvents = "";
+    app.innerHTML =
+      '<div class="tab-layer tab-layer-out" aria-hidden="true">' + previous + "</div>" +
+      '<div class="tab-layer tab-layer-in">' + html + "</div>";
+    var incoming = app.querySelector(".tab-layer-in");
+    var outgoing = app.querySelector(".tab-layer-out");
+    if (bar) bar.classList.add("is-switching");
+    if (bar) bar.offsetWidth;
+    if (incoming) incoming.offsetWidth;
+    if (pendingNavParts) {
+      updateNav(pendingNavParts);
+      pendingNavParts = null;
+    }
+    if (outgoing) outgoing.classList.add("is-gone");
+    if (incoming) incoming.classList.add("is-shown");
+    scrollTop();
+    window.setTimeout(function () { finishTabLayers(gen); }, TAB_MS + 40);
+    return true;
   }
 
   function scrollTop() {
@@ -506,7 +584,7 @@
   }
 
   function bindSwitcher() {
-    var box = document.querySelector(".set-switch");
+    var box = viewRoot().querySelector(".set-switch");
     if (!box) return;
     box.addEventListener("click", function (ev) {
       var btn = ev.target.closest("button[data-set]");
@@ -535,7 +613,7 @@
   async function renderHome(setId) {
     var gen = ++renderGen;
     var wanted = setId || DEFAULT_SET;
-    app.innerHTML = '<p class="muted">正在载入题目……</p>';
+    showStatus('<p class="muted">正在载入题目……</p>');
     try {
       var sets = await loadAllSets();
       if (gen !== renderGen) return;
@@ -551,7 +629,7 @@
         return listItem("#/q/" + encodeURIComponent(p.id), title, itemMeta(p), "开始这题");
       }).join("");
       var ids = pack.problems.map(function (p) { return p.id; });
-      app.innerHTML =
+      if (!commitView(
         '<section class="lead">' +
           "<h2>今日练习 · " + escapeHtml(pack.label) + "</h2>" +
           "<p>共 " + pack.problems.length + " 道题。先在纸上按考试格式把过程写完，再点「核对答案」。核对看到的是<strong>参考解法，不是官方答案</strong>。</p>" +
@@ -562,19 +640,20 @@
             '<button type="button" class="secondary" id="btn-random">随机抽一题</button>' +
           "</div>" +
         "</section>" +
-        '<section class="work-list"><h3>' + escapeHtml(pack.label) + "</h3>" + items + "</section>";
+        '<section class="work-list"><h3>' + escapeHtml(pack.label) + "</h3>" + items + "</section>",
+        gen)) return;
       bindSwitcher();
-      document.getElementById("btn-start").onclick = function () {
+      viewRoot().querySelector("#btn-start").onclick = function () {
         if (ids[0]) location.hash = "#/q/" + encodeURIComponent(ids[0]);
       };
-      document.getElementById("btn-random").onclick = function () {
+      viewRoot().querySelector("#btn-random").onclick = function () {
         if (!ids.length) return;
         var pick = ids[Math.floor(Math.random() * ids.length)];
         location.hash = "#/q/" + encodeURIComponent(pick);
       };
     } catch (err) {
       if (gen !== renderGen) return;
-      app.innerHTML = '<p class="err">载入失败：' + escapeHtml(err.message) + "</p>";
+      commitView('<p class="err">载入失败：' + escapeHtml(err.message) + "</p>", gen);
     }
   }
 
@@ -603,7 +682,7 @@
 
   async function renderQuestion(id) {
     var gen = ++renderGen;
-    app.innerHTML = '<p class="muted">正在载入题目……</p>';
+    showStatus('<p class="muted">正在载入题目……</p>');
     try {
       var found = await findProblem(id);
       if (gen !== renderGen) return;
@@ -616,7 +695,7 @@
       var cardLink = problem.type && TYPE_LABELS[problem.type]
         ? '<a class="btn secondary span-2" href="#/cards/' + encodeURIComponent(problem.type) + '">查看本题步骤卡</a>'
         : "";
-      app.innerHTML =
+      if (!commitView(
         '<article class="exam">' +
           '<p class="meta">' +
             '<span class="tag">' + escapeHtml(problem.id) + "</span>" +
@@ -640,32 +719,35 @@
             '<a class="btn ghost" href="' + setHomeHash(problem._set) + '">返回目录</a>' +
           "</div>" +
           '<div id="answer-slot"></div>' +
-        "</article>";
-      document.getElementById("btn-prev").onclick = function () {
+        "</article>",
+        gen)) return;
+      var exam = viewRoot().querySelector(".exam");
+      exam.querySelector("#btn-prev").onclick = function () {
         if (prev) location.hash = "#/q/" + encodeURIComponent(prev);
       };
-      document.getElementById("btn-next").onclick = function () {
+      exam.querySelector("#btn-next").onclick = function () {
         if (next) location.hash = "#/q/" + encodeURIComponent(next);
       };
-      document.getElementById("btn-flag").onclick = function () {
+      exam.querySelector("#btn-flag").onclick = function () {
         var now = toggleFlag(problem.id);
         this.textContent = now ? "取消「会再错」" : "标为会再错";
         this.setAttribute("aria-pressed", now ? "true" : "false");
-        var chip = document.getElementById("flag-chip");
+        var chip = exam.querySelector("#flag-chip");
         if (chip) chip.hidden = !now;
       };
-      document.getElementById("btn-reveal").onclick = function () {
-        revealAnswer(problem, gen);
+      exam.querySelector("#btn-reveal").onclick = function () {
+        revealAnswer(problem, gen, exam);
       };
     } catch (err) {
       if (gen !== renderGen) return;
-      app.innerHTML = '<p class="err">' + escapeHtml(err.message) + '</p><p><a href="#/">返回目录</a></p>';
+      commitView('<p class="err">' + escapeHtml(err.message) + '</p><p><a href="#/">返回目录</a></p>', gen);
     }
   }
 
-  async function revealAnswer(problem, gen) {
-    var slot = document.getElementById("answer-slot");
-    var btn = document.getElementById("btn-reveal");
+  async function revealAnswer(problem, gen, exam) {
+    var root = exam || document;
+    var slot = root.querySelector("#answer-slot");
+    var btn = root.querySelector("#btn-reveal");
     if (!slot) return;
     if (btn) btn.disabled = true;
     slot.innerHTML = '<p class="muted">正在载入参考解法……</p>';
@@ -693,7 +775,7 @@
 
   async function renderCards() {
     var gen = ++renderGen;
-    app.innerHTML = '<p class="muted">正在载入步骤卡……</p>';
+    showStatus('<p class="muted">正在载入步骤卡……</p>');
     try {
       var cards = await loadCards();
       if (gen !== renderGen) return;
@@ -701,21 +783,22 @@
         var meta = escapeHtml(c.type_label) + (c.ca1_ref ? " · " + escapeHtml(c.ca1_ref) : "");
         return listItem("#/cards/" + encodeURIComponent(c.id), "<strong>" + escapeHtml(plainTitle(c.title)) + "</strong>", meta, "阅读");
       }).join("");
-      app.innerHTML =
+      commitView(
         '<section class="lead">' +
           "<h2>步骤卡</h2>" +
           "<p>先读步骤，再去做对应的练习题。卡片讲的是「拿到题之后怎么写」，不能代替你在纸上算。</p>" +
         "</section>" +
-        '<section class="work-list">' + items + "</section>";
+        '<section class="work-list">' + items + "</section>",
+        gen);
     } catch (err) {
       if (gen !== renderGen) return;
-      app.innerHTML = '<p class="err">载入失败：' + escapeHtml(err.message) + "</p>";
+      commitView('<p class="err">载入失败：' + escapeHtml(err.message) + "</p>", gen);
     }
   }
 
   async function renderCard(cardId) {
     var gen = ++renderGen;
-    app.innerHTML = '<p class="muted">正在载入步骤卡……</p>';
+    showStatus('<p class="muted">正在载入步骤卡……</p>');
     try {
       var cards = await loadCards();
       var sets = await loadAllSets();
@@ -737,7 +820,7 @@
       var jump = pick
         ? '<button type="button" class="span-2" id="btn-jump">' + (past ? "按此题型做一道往年真题" : "按此题型做一道题") + "</button>"
         : '<p class="muted">题库里暂时没有这一题型的题目。</p>';
-      app.innerHTML =
+      if (!commitView(
         '<section class="lead">' +
           '<p class="meta"><span class="tag">步骤卡</span><span>' + escapeHtml(card.type_label) + "</span>" +
             (card.ca1_ref ? "<span>" + escapeHtml(card.ca1_ref) + "</span>" : "") +
@@ -748,8 +831,9 @@
           "</div>" +
         "</section>" +
         '<div class="prose">' + card.html + "</div>" +
-        (card.textbook ? '<p class="muted card-foot">教材参照：' + escapeHtml(card.textbook) + "</p>" : "");
-      var btn = document.getElementById("btn-jump");
+        (card.textbook ? '<p class="muted card-foot">教材参照：' + escapeHtml(card.textbook) + "</p>" : ""),
+        gen)) return;
+      var btn = viewRoot().querySelector("#btn-jump");
       if (btn && pick) {
         btn.onclick = function () {
           location.hash = "#/q/" + encodeURIComponent(pick.id);
@@ -757,7 +841,7 @@
       }
     } catch (err) {
       if (gen !== renderGen) return;
-      app.innerHTML = '<p class="err">' + escapeHtml(err.message) + '</p><p><a href="#/cards">返回步骤卡</a></p>';
+      commitView('<p class="err">' + escapeHtml(err.message) + '</p><p><a href="#/cards">返回步骤卡</a></p>', gen);
     }
   }
 
@@ -789,7 +873,7 @@
 
   async function renderSearch() {
     var gen = ++renderGen;
-    app.innerHTML = '<p class="muted">正在载入步骤卡目录……</p>';
+    showStatus('<p class="muted">正在载入步骤卡目录……</p>');
     try {
       var cards = await loadCards();
       if (gen !== renderGen) return;
@@ -797,7 +881,7 @@
         return '<button type="button" class="chip" data-type="' + escapeHtml(c.exam_type) + '" aria-pressed="false">' +
           escapeHtml(c.type_label) + "</button>";
       }).join("");
-      app.innerHTML =
+      if (!commitView(
         '<section class="lead">' +
           "<h2>查步骤</h2>" +
           "<p>按题型或关键词检索步骤卡。这里只查「拿到题之后怎么写」，<strong>不会代写，也不会给出题目答案</strong>。</p>" +
@@ -811,18 +895,20 @@
             '<button type="submit">检索</button>' +
           "</form>" +
         "</section>" +
-        '<section class="work-list" id="search-results"></section>';
-      var input = document.getElementById("search-q");
-      var form = document.getElementById("search-form");
-      var chipBox = document.getElementById("type-chips");
+        '<section class="work-list" id="search-results"></section>',
+        gen)) return;
+      var root = viewRoot();
+      var input = root.querySelector("#search-q");
+      var form = root.querySelector("#search-form");
+      var chipBox = root.querySelector("#type-chips");
+      var results = root.querySelector("#search-results");
       var currentType = "";
       function run() {
-        var box = document.getElementById("search-results");
-        if (!box) return;
+        if (!results || !results.isConnected) return;
         var matched = cards.filter(function (c) {
           return cardMatches(c, input.value || "", currentType);
         });
-        box.innerHTML = resultList(matched);
+        results.innerHTML = resultList(matched);
       }
       chipBox.addEventListener("click", function (ev) {
         var btn = ev.target.closest("button[data-type]");
@@ -842,14 +928,26 @@
       run();
     } catch (err) {
       if (gen !== renderGen) return;
-      app.innerHTML = '<p class="err">载入失败：' + escapeHtml(err.message) + "</p>";
+      commitView('<p class="err">载入失败：' + escapeHtml(err.message) + "</p>", gen);
     }
   }
 
   function route() {
     var parts = parseHash();
-    updateNav(parts);
-    scrollTop();
+    var nextTab = tabOf(parts);
+    var switching = crossfadeTab && currentTab !== null && nextTab !== currentTab && !prefersReducedMotion();
+    crossfadeTab = false;
+    currentTab = nextTab;
+    fadeArmed = switching;
+    if (switching) {
+      pendingNavParts = parts;
+      app.style.pointerEvents = "none";
+    } else {
+      pendingNavParts = null;
+      app.style.pointerEvents = "";
+      updateNav(parts);
+      scrollTop();
+    }
     if (!parts.length) return renderHome(DEFAULT_SET);
     if (parts[0] === "set" && parts[1]) return renderHome(parts[1]);
     if (parts[0] === "q" && parts[1]) return renderQuestion(parts[1]);
@@ -858,6 +956,13 @@
     if (parts[0] === "search") return renderSearch();
     return renderHome(DEFAULT_SET);
   }
+
+  document.querySelector(".tabbar").addEventListener("click", function (ev) {
+    var link = ev.target.closest("a[data-nav]");
+    if (!link) return;
+    if (link.getAttribute("data-nav") === currentTab) return;
+    crossfadeTab = true;
+  });
 
   window.addEventListener("hashchange", route);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", route);

@@ -382,6 +382,9 @@
   var TAB_MS = 200;
   var setSlide = false;
   var shownSetId = null;
+  var lastParts = null;
+  var pageMotion = null;
+  var PAGE_MS = 250;
 
   function tabOf(parts) {
     var head = parts[0] || "";
@@ -408,7 +411,50 @@
   }
 
   function viewRoot() {
-    return app.querySelector(".tab-layer-in") || app;
+    return app.querySelector(".tab-layer-in") || app.querySelector(".page-in") || app;
+  }
+
+  function partsKind(parts) {
+    if (!parts || !parts.length || parts[0] === "set") return { kind: "practice", id: "" };
+    if (parts[0] === "q" && parts[1]) return { kind: "question", id: parts[1] };
+    if (parts[0] === "cards" && parts[1]) return { kind: "card", id: parts[1] };
+    if (parts[0] === "cards") return { kind: "cards", id: "" };
+    if (parts[0] === "search") return { kind: "search", id: "" };
+    return { kind: "practice", id: "" };
+  }
+
+  function isDetail(kind) {
+    return kind === "question" || kind === "card";
+  }
+
+  function questionDelta(prevId, nextId) {
+    var keys = Object.keys(cache.sets);
+    for (var s = 0; s < keys.length; s++) {
+      var probs = (cache.sets[keys[s]] && cache.sets[keys[s]].problems) || [];
+      var a = -1;
+      var b = -1;
+      for (var i = 0; i < probs.length; i++) {
+        if (probs[i].id === prevId) a = i;
+        if (probs[i].id === nextId) b = i;
+      }
+      if (a !== -1 && b !== -1) return b - a;
+    }
+    return 0;
+  }
+
+  function pageDirection(prevParts, nextParts) {
+    var prev = partsKind(prevParts);
+    var next = partsKind(nextParts);
+    if (prev.kind === "question" && next.kind === "question") {
+      var delta = questionDelta(prev.id, next.id);
+      if (delta > 0) return "forward";
+      if (delta < 0) return "back";
+      return null;
+    }
+    if (!isDetail(prev.kind) && isDetail(next.kind)) return "forward";
+    if (isDetail(prev.kind) && !isDetail(next.kind)) return "back";
+    if (isDetail(prev.kind) && isDetail(next.kind)) return "forward";
+    return null;
   }
 
   function showStatus(html) {
@@ -416,28 +462,48 @@
     app.innerHTML = html;
   }
 
-  function finishTabLayers(token) {
+  function unwrapLayer(token, incomingSelector) {
     if (token !== renderGen) return;
-    var liveIn = app.querySelector(".tab-layer-in");
+    var liveIn = app.querySelector(incomingSelector);
     if (!liveIn) return;
-    var liveOut = app.querySelector(".tab-layer-out");
+    var liveOut = incomingSelector === ".tab-layer-in"
+      ? app.querySelector(".tab-layer-out")
+      : app.querySelector(".page-out");
     if (liveOut) liveOut.remove();
     while (liveIn.firstChild) app.insertBefore(liveIn.firstChild, liveIn);
     liveIn.remove();
     app.classList.remove("tab-fading");
+    app.classList.remove("page-sliding");
+    app.classList.remove("is-anim");
+    app.classList.remove("dir-forward");
+    app.classList.remove("dir-back");
+    app.style.minHeight = "";
     app.style.pointerEvents = "";
     var bar = document.querySelector(".tabbar");
     if (bar) bar.classList.remove("is-switching");
   }
 
+  function finishTabLayers(token) {
+    unwrapLayer(token, ".tab-layer-in");
+  }
+
+  function finishPageSlide(token) {
+    unwrapLayer(token, ".page-in");
+  }
+
   function commitView(html, gen) {
     if (gen !== renderGen) return false;
-    var animate = fadeArmed;
+    var tabFade = fadeArmed;
+    var slide = pageMotion;
     fadeArmed = false;
+    pageMotion = null;
     var bar = document.querySelector(".tabbar");
-    if (!animate) {
+    if (!tabFade && !slide) {
       if (bar) bar.classList.remove("is-switching");
       app.classList.remove("tab-fading");
+      app.classList.remove("page-sliding");
+      app.classList.remove("is-anim");
+      app.style.minHeight = "";
       app.style.pointerEvents = "";
       app.innerHTML = html;
       if (pendingNavParts) {
@@ -447,24 +513,39 @@
       return true;
     }
     var previous = app.innerHTML;
-    app.classList.add("tab-fading");
+    var hold = app.offsetHeight;
     app.style.pointerEvents = "";
-    app.innerHTML =
-      '<div class="tab-layer tab-layer-out" aria-hidden="true">' + previous + "</div>" +
-      '<div class="tab-layer tab-layer-in">' + html + "</div>";
-    var incoming = app.querySelector(".tab-layer-in");
-    var outgoing = app.querySelector(".tab-layer-out");
-    if (bar) bar.classList.add("is-switching");
-    if (bar) bar.offsetWidth;
-    if (incoming) incoming.offsetWidth;
-    if (pendingNavParts) {
-      updateNav(pendingNavParts);
-      pendingNavParts = null;
+    if (tabFade) {
+      app.style.minHeight = hold + "px";
+      app.classList.add("tab-fading");
+      app.innerHTML =
+        '<div class="tab-layer tab-layer-out" aria-hidden="true">' + previous + "</div>" +
+        '<div class="tab-layer tab-layer-in">' + html + "</div>";
+      var incoming = app.querySelector(".tab-layer-in");
+      var outgoing = app.querySelector(".tab-layer-out");
+      if (bar) bar.classList.add("is-switching");
+      if (bar) bar.offsetWidth;
+      if (incoming) incoming.offsetWidth;
+      if (pendingNavParts) {
+        updateNav(pendingNavParts);
+        pendingNavParts = null;
+      }
+      if (outgoing) outgoing.classList.add("is-gone");
+      if (incoming) incoming.classList.add("is-shown");
+      scrollTop();
+      window.setTimeout(function () { finishTabLayers(gen); }, TAB_MS + 40);
+      return true;
     }
-    if (outgoing) outgoing.classList.add("is-gone");
-    if (incoming) incoming.classList.add("is-shown");
+    app.classList.add("page-sliding");
+    app.classList.add(slide === "back" ? "dir-back" : "dir-forward");
+    app.innerHTML =
+      '<div class="page-layer page-out" aria-hidden="true">' + previous + "</div>" +
+      '<div class="page-layer page-in ' + (slide === "back" ? "from-left" : "from-right") + '">' + html + "</div>";
+    var pageIn = app.querySelector(".page-in");
+    if (pageIn) pageIn.offsetWidth;
+    app.classList.add("is-anim");
     scrollTop();
-    window.setTimeout(function () { finishTabLayers(gen); }, TAB_MS + 40);
+    window.setTimeout(function () { finishPageSlide(gen); }, PAGE_MS + 40);
     return true;
   }
 
@@ -706,6 +787,7 @@
       var ids = pack.problems.map(function (p) { return p.id; });
       var animate = animateThis && !prefersReducedMotion() && shownSetId && shownSetId !== current && !!document.querySelector("#set-list");
       if (document.querySelector(".practice-home") && document.querySelector("#set-list")) {
+        pageMotion = null;
         updateSetSelection(current);
         paintSetList(pack, animate);
         shownSetId = current;
@@ -1000,6 +1082,8 @@
     crossfadeTab = false;
     currentTab = nextTab;
     fadeArmed = switching;
+    pageMotion = (!switching && lastParts && !prefersReducedMotion()) ? pageDirection(lastParts, parts) : null;
+    lastParts = parts.slice();
     if (switching) {
       pendingNavParts = parts;
       app.style.pointerEvents = "none";
@@ -1007,7 +1091,7 @@
       pendingNavParts = null;
       app.style.pointerEvents = "";
       updateNav(parts);
-      scrollTop();
+      if (!pageMotion) scrollTop();
     }
     if (!parts.length) return renderHome(DEFAULT_SET);
     if (parts[0] === "set" && parts[1]) return renderHome(parts[1]);

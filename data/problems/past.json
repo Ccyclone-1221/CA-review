@@ -1,0 +1,63 @@
+{
+  "set": "past",
+  "source": "CA1往年真题.pdf（8页扫描件，无文字层）；题干主要依据《计算机架构_试题详细解答_2.pdf》中的「题目翻译」整理",
+  "note": "往年真题 PDF 为纯图，未能直接抽取文字。电路图请打开原 PDF。《计算机架构_试题详细解答_2.pdf》自述「不是老师提供的官方参考答案」，其解答只能作为参考解法。",
+  "problems": [
+    {
+      "id": "past-q1",
+      "type": "ieee754-half",
+      "source": "CA1往年真题 第1题（4分）；翻译见《计算机架构_试题详细解答_2.pdf》第2页",
+      "points": 4,
+      "has_circuit": false,
+      "official_answer_in_repo": false,
+      "question": "给定十六进制数 F3B3 和 75DF。a）将其转换为 16 位二进制序列，分别解释为 IEEE 754 半精度浮点数 X、Y。b）按照该格式及运算规则计算 Z = X − Y。c）以半精度格式写出结果，必要时舍入。不能使用计算器。原卷扫描件见 CA1往年真题.pdf。"
+    },
+    {
+      "id": "past-q2",
+      "type": "sequential-design-t-rom",
+      "source": "CA1往年真题 第2题（7分）；翻译见详解 PDF 第4页",
+      "points": 7,
+      "has_circuit": false,
+      "official_answer_in_repo": false,
+      "question": "设计一个时序电路，输入 x1 x0 对字符编码：01 表示 A，10 表示 B，11 表示 C。输出 z1、z0：收到 ABBA 时 z1=1，收到 ABC 时 z0=1；允许序列重叠。请设计并画出状态图、状态转移表以及电路实现。组合逻辑使用 ROM；存储部分至少使用一个 JK 触发器和一个 D 触发器。填写从初始状态开始接收指定序列后所处的状态（指定序列以原卷扫描件为准，见 CA1往年真题.pdf）。"
+    },
+    {
+      "id": "past-q3",
+      "type": "combinational-andor-mux",
+      "source": "CA1往年真题 第3题（4分）；翻译见详解 PDF 第8页",
+      "points": 4,
+      "has_circuit": false,
+      "official_answer_in_repo": false,
+      "question": "输入 T = t3 t2 t1 t0 是 4 位补码温度。输出 Y = y1 y0 控制风扇：T < −3 时 OFF=00；−3 ≤ T ≤ 0 时 LOW=01；1 ≤ T ≤ 4 时 HIGH=10；T > 4 时 TURBO=11。写出真值表及 y1、y0 的最简 SOP 和 POS。注意 4 位补码最高位权重为 −8（例如 1000 表示 −8，1101 表示 −3）。"
+    },
+    {
+      "id": "past-q4",
+      "type": "sequential-analysis",
+      "source": "CA1往年真题 第4题（6分）；翻译见详解 PDF 第11页",
+      "points": 6,
+      "has_circuit": true,
+      "circuit": "原卷有 D 触发器时序电路图（扫描件，见 CA1往年真题.pdf）。据详解重绘说明：上方触发器状态为 y1，下方为 y0；上方与门输入是 x1 和反馈 y0；下方是三输入与门，两路反馈先取反，x0 本身不取反；外部输出 Q 等于上方触发器输出，即 Q=y1。小圆圈表示反相。请以原卷连线为准，不要只凭文字猜测。",
+      "official_answer_in_repo": false,
+      "question": "a）分析图示时序电路，初始状态为 11，写下一状态表和状态转移图。b）求使触发器内容从 11 到达 01 的最短输入序列；位序按触发器从上到下排列。若有多个最短解，给出一个即可。"
+    },
+    {
+      "id": "past-q5",
+      "type": "simplify-nand-nor-pos",
+      "source": "CA1往年真题 第5题（4分）；翻译见详解 PDF 第13页",
+      "points": 4,
+      "has_circuit": false,
+      "official_answer_in_repo": false,
+      "question": "给定布尔表达式 f = a' + b c + b' a' + (b c + a c') a'（上划线位置以原卷 / 详解 PDF 第13页印刷为准）。a）用布尔代数定理和公理推导最简 POS；b）仅用 NAND 门实现；c）仅用 NOR 门实现。"
+    },
+    {
+      "id": "past-q6",
+      "type": "read-circuit-function",
+      "source": "CA1往年真题 第6题（5分）；翻译见详解 PDF 第15页",
+      "points": 5,
+      "has_circuit": true,
+      "circuit": "原卷有组合电路图，含两个 2 选 1 MUX，以及下方一个带输出反相圈的异或形门（应为 XNOR，不是普通或门）；第一级 MUX 输出带反相。请打开 CA1往年真题.pdf 或详解 PDF 第15页图 6-1 对照。",
+      "official_answer_in_repo": false,
+      "question": "a）直接从给定电路写出函数 f 的布尔表达式。b）用布尔代数公理与定理变换为标准 SOP（规范最小项之和）。另求输入 (a,b,c,d)=0000 及 1101 时 f 的值。"
+    }
+  ]
+}

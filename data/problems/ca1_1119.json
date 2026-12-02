@@ -1,0 +1,68 @@
+{
+  "exam": "CA1-Massini 1119",
+  "date": "2026-11-19",
+  "total_points": 30,
+  "pass_points": 18,
+  "no_calculator": true,
+  "note": "题面来自 CA1-Massini 1119-中文版.docx。同日文件《模拟考试 试卷+答案1119.pdf》是同一套题的参考答案。",
+  "problems": [
+    {
+      "id": "ca1-1119-q1",
+      "type": "ieee754-half",
+      "source": "CA1-Massini 1119 第1题（4分）；参考答案见《模拟考试 试卷+答案1119.pdf》第1页",
+      "points": 4,
+      "has_circuit": false,
+      "official_answer_in_repo": true,
+      "question": "按 IEEE 754 半精度（16 位）格式写出数值 A = −61 与 B = 11.35；按半精度计算和 S = A + B 与差 D = A − B，并用半精度二进制及十六进制表示 S、D。不能使用计算器。过程写在解答区，最终结果写在结果区。"
+    },
+    {
+      "id": "ca1-1119-q2",
+      "type": "sequential-design-t-rom",
+      "source": "CA1-Massini 1119 第2题（8分）；参考答案见《模拟考试 试卷+答案1119.pdf》第2–3页",
+      "points": 8,
+      "has_circuit": false,
+      "official_answer_in_repo": true,
+      "question": "设计同步时序电路：单输入 x，输出 z1、z0。若最近三位中至少有两个 1，则 z1 = 1；若最近三位中不含两个取值相同的相邻位，则 z0 = 1。不考虑重叠。用 ROM 实现组合逻辑部分，并用 T 型触发器绘制电路。另给出输入前缀 0、00、001、0010、00100 之后所处的状态名。\n题给示例：x = 10100000111，z1 = 00100000010，z0 = 00100000000。\n不能使用计算器。过程写全。"
+    },
+    {
+      "id": "ca1-1119-q3",
+      "type": "combinational-andor-mux",
+      "source": "CA1-Massini 1119 第3题（4分）；参考答案见《模拟考试 试卷+答案1119.pdf》第4–5页",
+      "points": 4,
+      "has_circuit": false,
+      "official_answer_in_repo": true,
+      "question": "设 A = a1 a0、B = b1 b0 为两个 2 位二进制数（按无符号读取）。以 {a1, a0, b1, b0} 为输入，输出 Y = A − 2B，其中 Y 用 3 位补码 {y2, y1, y0} 表示；若 Y 无法表示，按无关项处理。用与或两级电路实现；并用 4 选 1 多路选择器实现 y2 与 y1。不能使用计算器。过程写全。"
+    },
+    {
+      "id": "ca1-1119-q4",
+      "type": "sequential-analysis",
+      "source": "CA1-Massini 1119 第4题（7分）；参考答案见《模拟考试 试卷+答案1119.pdf》第6–7页",
+      "points": 7,
+      "has_circuit": true,
+      "figure": "figures/ca1_1119_q4_circuit.png",
+      "circuit": "见上方配图 试卷+答案1119.pdf》第6页裁出的题面电路，未含答案）。电路含：输入 x0、x1；x0 与 x1 先经或门；2-4 译码器（图中标 D/E/C），上输入为 x1、下输入为 Q0，四条输出自上而下接 S0、R0、S1、R1；两个 SR 触发器，状态为 Q0、Q1；z0 为或门输出与 Q0 反相端的与；z1 为 x1 与 Q1 的与。原件请打开 模拟考试 试卷+答案1119.pdf 第6页或 CA1 试卷 docx。",
+      "official_answer_in_repo": true,
+      "question": "分析给定的同步时序电路（见配图或原卷）：写出各触发器输入端的激励表达式，列出次态表，并绘制状态转换图。写出译码器输入为 10 时 S0、R0、S1、R1 的取值。不能使用计算器。过程写全。"
+    },
+    {
+      "id": "ca1-1119-q5",
+      "type": "read-circuit-function",
+      "source": "CA1-Massini 1119 第5题（3分）；参考答案见《模拟考试 试卷+答案1119.pdf》第8页",
+      "points": 3,
+      "has_circuit": true,
+      "figure": "figures/ca1_1119_q5_circuit.png",
+      "circuit": "见上方配图 试卷+答案1119.pdf》第8页裁出）。4 选 1 MUX，选择端为 y（高位）和 z（低位）；数据端自上而下：I0 接 x；I1 接 z；I2 接 x 与 z 的反经或门；I3 接 x 的反。输出为 f。原件见该 PDF 第8页。",
+      "official_answer_in_repo": true,
+      "question": "写出给定电路所实现的逻辑函数 f。不能使用计算器。在解答区保留中间节点表达式。"
+    },
+    {
+      "id": "ca1-1119-q6",
+      "type": "simplify-nand-nor-pos",
+      "source": "CA1-Massini 1119 第6题（4分）；参考答案见《模拟考试 试卷+答案1119.pdf》第9页",
+      "points": 4,
+      "has_circuit": false,
+      "official_answer_in_repo": true,
+      "question": "用 F 表示表达式 F = x(y + z') + y (xz)' （原卷写作 F = x(y+z̄)+y xz̄ 形式，上划线在末项 xz 上；请以《模拟考试 试卷+答案1119.pdf》第9页印刷为准）。化简后，运用布尔代数定理与公理推导出全与非形式、全或非形式，以及标准最大项之积形式。不能使用计算器。四种形式都要交。"
+    }
+  ]
+}

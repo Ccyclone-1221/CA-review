@@ -1,0 +1,63 @@
+{
+  "set": "exercises",
+  "source": "CA习题课1113.pdf、习题课1117.pdf",
+  "note": "课堂练习，题目与参考答案在同一份 PDF 中。",
+  "problems": [
+    {
+      "id": "ex1113-q1",
+      "type": "number-systems",
+      "source": "CA习题课1113.pdf 第1题",
+      "has_circuit": false,
+      "official_answer_in_repo": true,
+      "question": "已知十进制无符号整数 N＝30、M＝41。将它们转换为二进制，计算 N＋M，并确定表示 N、M 及其和分别至少需要多少位。说明使用 6 位保存结果时会发生什么。"
+    },
+    {
+      "id": "ex1113-q2",
+      "type": "number-systems",
+      "source": "CA习题课1113.pdf 第2题",
+      "has_circuit": false,
+      "official_answer_in_repo": true,
+      "question": "给定两个 5 位位串 01011 和 11011。分别把它们看作普通无符号二进制数、原码、反码和补码，求各自的十进制值。"
+    },
+    {
+      "id": "ex1113-q3",
+      "type": "number-systems",
+      "source": "CA习题课1113.pdf 第3题",
+      "has_circuit": false,
+      "official_answer_in_repo": true,
+      "question": "采用补码表示有符号整数。已知 A＝−23、B＝38，计算 A＋B、A−B 和 B−A。先确定 A、B 及各结果的最少位数和相应范围，再用补码完成运算。"
+    },
+    {
+      "id": "ex1113-q4",
+      "type": "number-systems",
+      "source": "CA习题课1113.pdf 第4题",
+      "has_circuit": false,
+      "official_answer_in_repo": true,
+      "question": "已知 X＝(2A7)_16、Y＝(13C)_16。求 X＋Y 的十六进制表示；将 X、Y 分别转换为八进制；用八进制计算它们的和，并验证结果一致。"
+    },
+    {
+      "id": "ex1113-q5",
+      "type": "ieee754-half",
+      "source": "CA习题课1113.pdf 第5题",
+      "has_circuit": false,
+      "official_answer_in_repo": true,
+      "question": "已知 IEEE 754 半精度浮点数 X＝0xF7A0、Y＝0xFB60，计算 X＋Y，并判断是否发生溢出。不能使用计算器，写出划分字段、对阶、规格化过程。"
+    },
+    {
+      "id": "ex1113-q6",
+      "type": "combinational-andor-mux",
+      "source": "CA习题课1113.pdf 第6题",
+      "has_circuit": false,
+      "official_answer_in_repo": true,
+      "question": "设计一个组合逻辑电路。输入 X 用 3 位补码表示，且 X ∈ [−4, 2]。当 X＞0 时，输出 Y＝2X；否则输出 Y＝X＋2。输出 Y 用 4 位补码表示。要求列出真值表，化简各输出位并画出电路。"
+    },
+    {
+      "id": "ex1117-q1",
+      "type": "combinational-andor-mux",
+      "source": "习题课1117.pdf 课堂练习",
+      "has_circuit": false,
+      "official_answer_in_repo": true,
+      "question": "设整数 x、y 都取 −2、−1、0、1，分别用二位补码 x1 x0 和 y1 y0 表示（最高位权值 −2，最低位权值 1）。设计组合电路：用高位 r1 和低位 r0 给出 x+y 的二位补码；当 x≥y 时比较输出 w=1，否则 w=0。若和超出二位补码范围，求和输出按无关项处理，比较输出仍按 x≥y 确定。请分别：(1) 用 ROM 和 PLA 实现 r1、r0 和 w；(2) 用一个 4 选 1 MUX 实现 w；(3) 仅用 NOR 门实现 r1；(4) 仅用 NAND 门实现 r0。"
+    }
+  ]
+}

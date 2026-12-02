@@ -1,0 +1,865 @@
+(function () {
+  "use strict";
+
+  var FLAG_KEY = "ca-review:will-retry";
+  var DEFAULT_SET = "past";
+
+  var SETS = [
+    { id: "past", file: "data/problems/past.json", label: "往年真题" },
+    { id: "ca1_1119", file: "data/problems/ca1_1119.json", label: "CA1 1119" },
+    { id: "exercises", file: "data/problems/exercises.json", label: "习题课" }
+  ];
+
+  var ANSWER_FILES = {
+    past: "data/answers/past.json",
+    ca1_1119: "data/answers/ca1_1119.json",
+    exercises: "data/answers/exercises.json"
+  };
+
+  var CARD_FILES = [
+    "data/methods/01-ieee754-half.md",
+    "data/methods/02-sequential-design-t-rom.md",
+    "data/methods/03-combinational-andor-mux.md",
+    "data/methods/04-sequential-analysis.md",
+    "data/methods/05-read-circuit-function.md",
+    "data/methods/06-simplify-nand-nor-pos.md",
+    "data/methods/07-number-systems.md"
+  ];
+
+  var TYPE_LABELS = {
+    "ieee754-half": "IEEE 754 半精度",
+    "sequential-design-t-rom": "时序设计（触发器 + ROM）",
+    "combinational-andor-mux": "组合电路 / 与或 / MUX",
+    "sequential-analysis": "时序分析",
+    "read-circuit-function": "读电路写函数",
+    "simplify-nand-nor-pos": "化简 / 全与非与或非 / 标准 POS",
+    "number-systems": "数制与编码"
+  };
+
+  var SYMBOLS = {
+    times: "×",
+    neq: "≠",
+    ne: "≠",
+    le: "≤",
+    ge: "≥",
+    pm: "±",
+    infty: "∞",
+    oplus: "⊕",
+    odot: "⊙",
+    cdot: "·",
+    quad: "\u2003",
+    qquad: "\u2003\u2003",
+    Leftrightarrow: "⇔",
+    ldots: "…",
+    cdots: "⋯",
+    dots: "…",
+    sim: "∼",
+    prod: "∏",
+    sum: "∑",
+    in: "∈",
+    to: "→",
+    rightarrow: "→",
+    lfloor: "⌊",
+    rfloor: "⌋",
+    log: "log"
+  };
+
+  var app = document.getElementById("app");
+  var cache = { sets: {}, answers: {}, cards: null };
+  var renderGen = 0;
+
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+
+  function asset(path) {
+    return new URL(path, document.baseURI).href;
+  }
+
+  function escapeHtml(text) {
+    return String(text == null ? "" : text)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function scrubText(text) {
+    return String(text == null ? "" : text)
+      .replace(/D:\\大学\\CA\\/g, "")
+      .replace(/（见 data\/answers\/[^）]+）/g, "")
+      .replace(/；?答案另存于 data\/answers\/[^。]*。?/g, "。")
+      .replace(/练习时请用 drill\.py 抽题，写完再核对答案。/g, "")
+      .replace(/见配图 figures\/\S+/g, "见上方配图")
+      .replace(/。{2,}/g, "。")
+      .replace(/[ \t]{2,}/g, " ")
+      .trim();
+  }
+
+  function loadFlags() {
+    try {
+      var raw = localStorage.getItem(FLAG_KEY);
+      var list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch (err) {
+      return [];
+    }
+  }
+
+  function saveFlags(ids) {
+    try {
+      localStorage.setItem(FLAG_KEY, JSON.stringify(ids));
+    } catch (err) {
+      /* private mode or full storage: the mark just won't persist */
+    }
+  }
+
+  function isFlagged(id) {
+    return loadFlags().indexOf(id) !== -1;
+  }
+
+  function toggleFlag(id) {
+    var cur = loadFlags();
+    var i = cur.indexOf(id);
+    if (i === -1) cur.push(id);
+    else cur.splice(i, 1);
+    saveFlags(cur);
+    return i === -1;
+  }
+
+  async function getJson(path) {
+    var res = await fetch(asset(path));
+    if (!res.ok) {
+      var err = new Error("载入失败（" + res.status + "）");
+      err.status = res.status;
+      throw err;
+    }
+    return res.json();
+  }
+
+  async function getText(path) {
+    var res = await fetch(asset(path));
+    if (!res.ok) {
+      var err = new Error("载入失败（" + res.status + "）");
+      err.status = res.status;
+      throw err;
+    }
+    return res.text();
+  }
+
+  function latexToHtml(src) {
+    var i = 0;
+    function parseSeq(stopChar) {
+      var out = "";
+      while (i < src.length && src.charAt(i) !== stopChar) {
+        var ch = src.charAt(i);
+        if (ch === "{") {
+          i += 1;
+          out += parseSeq("}");
+          if (src.charAt(i) === "}") i += 1;
+          continue;
+        }
+        if (ch === "^" || ch === "_") {
+          var tag = ch === "^" ? "sup" : "sub";
+          i += 1;
+          var inner = "";
+          if (src.charAt(i) === "{") {
+            i += 1;
+            inner = parseSeq("}");
+            if (src.charAt(i) === "}") i += 1;
+          } else if (src.charAt(i) === "\\") {
+            inner = parseAtom();
+          } else if (i < src.length) {
+            inner = src.charAt(i);
+            i += 1;
+          }
+          out += "<" + tag + ">" + inner + "</" + tag + ">";
+          continue;
+        }
+        if (ch === "\\") {
+          out += parseAtom();
+          continue;
+        }
+        out += ch;
+        i += 1;
+      }
+      return out;
+    }
+    function parseAtom() {
+      i += 1;
+      var n = src.charAt(i);
+      if (n === "," ) { i += 1; return "\u2009"; }
+      if (n === " " || n === ";" || n === "!") { i += 1; return n === " " ? " " : ""; }
+      if (n === "{" || n === "}") { i += 1; return n; }
+      var name = "";
+      while (i < src.length && /[A-Za-z]/.test(src.charAt(i))) {
+        name += src.charAt(i);
+        i += 1;
+      }
+      if (!name) return "";
+      if (name === "overline" || name === "text" || name === "mathrm" || name === "mathbf") {
+        if (src.charAt(i) === "{") {
+          i += 1;
+          var body = parseSeq("}");
+          if (src.charAt(i) === "}") i += 1;
+          if (name === "overline") return '<span class="over">' + body + "</span>";
+          return body;
+        }
+      }
+      if (Object.prototype.hasOwnProperty.call(SYMBOLS, name)) return SYMBOLS[name];
+      return name;
+    }
+    return parseSeq("");
+  }
+
+  function renderLatex(escaped) {
+    var s = escaped.replace(/\\\(([\s\S]*?)\\\)/g, function (_, inner) {
+      return '<span class="math">' + latexToHtml(inner) + "</span>";
+    });
+    if (s.indexOf("\\") === -1) return s;
+    return s.split(/(<[^>]+>)/).map(function (part) {
+      if (!part || part.charAt(0) === "<") return part;
+      return latexToHtml(part);
+    }).join("");
+  }
+
+  function formatInline(raw) {
+    var codes = [];
+    var s = String(raw == null ? "" : raw).replace(/`([^`]+)`/g, function (_, code) {
+      codes.push(code);
+      return "\u0000C" + (codes.length - 1) + "\u0000";
+    });
+    s = escapeHtml(s);
+    s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    s = renderLatex(s);
+    s = s.replace(/\u0000C(\d+)\u0000/g, function (_, n) {
+      return "<code>" + escapeHtml(codes[Number(n)]) + "</code>";
+    });
+    return s;
+  }
+
+  function plainTitle(text) {
+    return String(text || "")
+      .replace(/\\\(|\\\)|\\\[|\\\]/g, "")
+      .replace(/\\overline\{([^}]*)\}/g, "$1")
+      .replace(/\\[A-Za-z]+/g, "")
+      .replace(/[{}_^]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function splitRow(line) {
+    var s = line.trim();
+    if (s.charAt(0) === "|") s = s.slice(1);
+    if (s.charAt(s.length - 1) === "|") s = s.slice(0, -1);
+    return s.split("|").map(function (cell) { return cell.trim(); });
+  }
+
+  function isSepRow(line) {
+    return /^\|?\s*:?-{3,}/.test(line.trim()) && line.indexOf("|") !== -1;
+  }
+
+  function renderTable(rows) {
+    var parsed = rows.map(splitRow);
+    var header = null;
+    var body = parsed;
+    if (parsed.length > 1 && isSepRow(rows[1])) {
+      header = parsed[0];
+      body = parsed.slice(2);
+    }
+    var html = '<div class="table-scroll" tabindex="0" role="region" aria-label="表格可横向滚动"><table>';
+    if (header) {
+      html += "<thead><tr>" + header.map(function (cell) {
+        return "<th scope=\"col\">" + formatInline(cell) + "</th>";
+      }).join("") + "</tr></thead>";
+    }
+    html += "<tbody>" + body.map(function (row) {
+      return "<tr>" + row.map(function (cell) {
+        return "<td>" + formatInline(cell) + "</td>";
+      }).join("") + "</tr>";
+    }).join("") + "</tbody></table></div>";
+    return html;
+  }
+
+  function renderMarkdown(md) {
+    var lines = String(md || "").replace(/\r\n/g, "\n").split("\n");
+    var i = 0;
+    var out = [];
+    while (i < lines.length) {
+      var line = lines[i];
+      if (!line.trim()) { i += 1; continue; }
+      if (line.trim() === "\\[") {
+        var buf = [];
+        i += 1;
+        while (i < lines.length && lines[i].trim() !== "\\]") {
+          buf.push(lines[i].trim());
+          i += 1;
+        }
+        if (i < lines.length && lines[i].trim() === "\\]") i += 1;
+        out.push('<p class="formula">' + formatInline(buf.join(" ")) + "</p>");
+        continue;
+      }
+      if (line.trim().charAt(0) === "|") {
+        var table = [];
+        while (i < lines.length && lines[i].trim().charAt(0) === "|") {
+          table.push(lines[i]);
+          i += 1;
+        }
+        out.push(renderTable(table));
+        continue;
+      }
+      var heading = /^(#{1,4})\s+(.*)$/.exec(line);
+      if (heading) {
+        var level = Math.min(heading[1].length + 1, 6);
+        out.push("<h" + level + ">" + formatInline(heading[2]) + "</h" + level + ">");
+        i += 1;
+        continue;
+      }
+      if (/^[-*]\s+/.test(line)) {
+        var items = [];
+        while (i < lines.length && /^[-*]\s+/.test(lines[i])) {
+          items.push("<li>" + formatInline(lines[i].replace(/^[-*]\s+/, "")) + "</li>");
+          i += 1;
+        }
+        out.push("<ul>" + items.join("") + "</ul>");
+        continue;
+      }
+      if (/^\d+\.\s+/.test(line)) {
+        var numbered = [];
+        while (i < lines.length && /^\d+\.\s+/.test(lines[i])) {
+          var text = lines[i].replace(/^\d+\.\s+/, "");
+          i += 1;
+          var nested = [];
+          while (i < lines.length && /^\s+[-*]\s+/.test(lines[i])) {
+            nested.push("<li>" + formatInline(lines[i].replace(/^\s+[-*]\s+/, "")) + "</li>");
+            i += 1;
+          }
+          var item = "<li>" + formatInline(text);
+          if (nested.length) item += "<ul>" + nested.join("") + "</ul>";
+          item += "</li>";
+          numbered.push(item);
+        }
+        out.push("<ol>" + numbered.join("") + "</ol>");
+        continue;
+      }
+      out.push("<p>" + formatInline(line.trim()) + "</p>");
+      i += 1;
+    }
+    return out.join("\n");
+  }
+
+  function parseFrontmatter(md) {
+    var text = String(md || "").replace(/^\uFEFF/, "");
+    if (text.slice(0, 3) !== "---") return { meta: {}, body: text };
+    var end = text.indexOf("\n---", 3);
+    if (end === -1) return { meta: {}, body: text };
+    var meta = {};
+    text.slice(3, end).split("\n").forEach(function (row) {
+      var cut = row.indexOf(":");
+      if (cut === -1) return;
+      meta[row.slice(0, cut).trim()] = row.slice(cut + 1).trim();
+    });
+    return { meta: meta, body: text.slice(end + 4).replace(/^\n/, "") };
+  }
+
+  function parseHash() {
+    var hash = location.hash || "#/";
+    if (hash.charAt(0) === "#") hash = hash.slice(1);
+    if (!hash || hash.charAt(0) !== "/") hash = "/" + (hash || "");
+    return hash.split("/").filter(Boolean).map(function (part) {
+      try { return decodeURIComponent(part); }
+      catch (err) { return part; }
+    });
+  }
+
+  function setHomeHash(setId) {
+    if (!setId || setId === DEFAULT_SET) return "#/";
+    return "#/set/" + encodeURIComponent(setId);
+  }
+
+  function updateNav(parts) {
+    var head = parts[0] || "";
+    var onCards = head === "cards";
+    var onSearch = head === "search";
+    var links = document.querySelectorAll(".tabbar a[data-nav]");
+    for (var i = 0; i < links.length; i++) {
+      var key = links[i].getAttribute("data-nav");
+      var current = (key === "cards" && onCards) || (key === "search" && onSearch) || (key === "practice" && !onCards && !onSearch);
+      if (current) links[i].setAttribute("aria-current", "page");
+      else links[i].removeAttribute("aria-current");
+    }
+  }
+
+  function scrollTop() {
+    window.scrollTo(0, 0);
+  }
+
+  async function loadSet(setId) {
+    if (cache.sets[setId]) return cache.sets[setId];
+    var spec = null;
+    for (var i = 0; i < SETS.length; i++) {
+      if (SETS[i].id === setId) spec = SETS[i];
+    }
+    if (!spec) throw new Error("没有这套题。");
+    var data = await getJson(spec.file);
+    var problems = (data.problems || []).map(function (p) {
+      return {
+        id: p.id,
+        type: p.type,
+        type_label: TYPE_LABELS[p.type] || p.type || "",
+        source: scrubText(p.source || ""),
+        points: p.points || 0,
+        has_circuit: !!p.has_circuit,
+        figure: p.figure || "",
+        circuit: scrubText(p.circuit || ""),
+        question: scrubText(p.question || ""),
+        _set: spec.id,
+        set_label: spec.label
+      };
+    });
+    var pack = {
+      id: spec.id,
+      label: spec.label,
+      note: scrubText(data.note || ""),
+      problems: problems
+    };
+    cache.sets[setId] = pack;
+    return pack;
+  }
+
+  async function loadAllSets() {
+    var out = [];
+    for (var i = 0; i < SETS.length; i++) out.push(await loadSet(SETS[i].id));
+    return out;
+  }
+
+  async function findProblem(id) {
+    var sets = await loadAllSets();
+    for (var s = 0; s < sets.length; s++) {
+      var list = sets[s].problems;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === id) {
+          return { problem: list[i], pack: sets[s], index: i };
+        }
+      }
+    }
+    var err = new Error("没有这道题。");
+    err.status = 404;
+    throw err;
+  }
+
+  async function loadAnswers(setId) {
+    if (cache.answers[setId]) return cache.answers[setId];
+    var data = await getJson(ANSWER_FILES[setId]);
+    cache.answers[setId] = data;
+    return data;
+  }
+
+  function searchBlob(card) {
+    return [
+      card.title,
+      card.type_label,
+      card.exam_type,
+      card.ca1_ref,
+      card.body
+    ].join("\n").toLowerCase();
+  }
+
+  async function loadCards() {
+    if (cache.cards) return cache.cards;
+    var cards = [];
+    for (var i = 0; i < CARD_FILES.length; i++) {
+      var raw = await getText(CARD_FILES[i]);
+      var parsed = parseFrontmatter(raw);
+      var meta = parsed.meta;
+      var exam = meta.exam_type || "";
+      var card = {
+        id: exam,
+        title: meta.title || exam,
+        exam_type: exam,
+        type_label: TYPE_LABELS[exam] || exam,
+        ca1_ref: meta.ca1_ref || "",
+        textbook: meta.textbook || "",
+        html: renderMarkdown(parsed.body),
+        body: parsed.body
+      };
+      card.search = searchBlob(card);
+      cards.push(card);
+    }
+    cache.cards = cards;
+    return cards;
+  }
+
+  function figureUrl(figure) {
+    if (!figure) return "";
+    var name = String(figure).split(/[/\\]/).pop();
+    if (!name || !/^[\w.-]+$/.test(name)) return "";
+    return asset("data/problems/figures/" + name);
+  }
+
+  function renderSwitcher(sets, currentId) {
+    return '<div class="set-switch" role="tablist" aria-label="题库分组">' + sets.map(function (s) {
+      var selected = s.id === currentId;
+      return '<button type="button" role="tab" data-set="' + escapeHtml(s.id) + '"' +
+        (selected ? ' aria-selected="true"' : ' aria-selected="false"') +
+        '><span class="set-name">' + escapeHtml(s.label) + '</span>' +
+        '<span class="set-count">' + s.problems.length + " 题</span></button>";
+    }).join("") + "</div>";
+  }
+
+  function bindSwitcher() {
+    var box = document.querySelector(".set-switch");
+    if (!box) return;
+    box.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("button[data-set]");
+      if (!btn) return;
+      location.hash = setHomeHash(btn.getAttribute("data-set"));
+    });
+  }
+
+  function itemMeta(p) {
+    var bits = [];
+    if (p.type_label) bits.push(escapeHtml(p.type_label));
+    if (p.points) bits.push(escapeHtml(String(p.points)) + " 分");
+    if (p.has_circuit) bits.push(p.figure ? "含电路" : "含电路，需对照原卷");
+    if (p._set === "exercises" && p.source) bits.push(escapeHtml(p.source));
+    return bits.join(" · ");
+  }
+
+  function listItem(href, titleHtml, metaHtml, action) {
+    return '<a class="item" href="' + href + '">' +
+      '<div class="item-main"><div class="item-title">' + titleHtml + "</div>" +
+      (metaHtml ? '<div class="muted">' + metaHtml + "</div>" : "") +
+      "</div>" +
+      '<span class="btn secondary">' + action + "</span></a>";
+  }
+
+  async function renderHome(setId) {
+    var gen = ++renderGen;
+    var wanted = setId || DEFAULT_SET;
+    app.innerHTML = '<p class="muted">正在载入题目……</p>';
+    try {
+      var sets = await loadAllSets();
+      if (gen !== renderGen) return;
+      var known = sets.some(function (s) { return s.id === wanted; });
+      var current = known ? wanted : DEFAULT_SET;
+      var pack = null;
+      for (var i = 0; i < sets.length; i++) if (sets[i].id === current) pack = sets[i];
+      var flags = loadFlags();
+      var items = pack.problems.map(function (p, index) {
+        var flag = flags.indexOf(p.id) !== -1 ? '<span class="flag">会再错</span>' : "";
+        var title = "<strong>第 " + (index + 1) + " 题</strong>" +
+          '<span class="folio">' + escapeHtml(p.id) + "</span>" + flag;
+        return listItem("#/q/" + encodeURIComponent(p.id), title, itemMeta(p), "开始这题");
+      }).join("");
+      var ids = pack.problems.map(function (p) { return p.id; });
+      app.innerHTML =
+        '<section class="lead">' +
+          "<h2>今日练习 · " + escapeHtml(pack.label) + "</h2>" +
+          "<p>共 " + pack.problems.length + " 道题。先在纸上按考试格式把过程写完，再点「核对答案」。核对看到的是<strong>参考解法，不是官方答案</strong>。</p>" +
+          renderSwitcher(sets, current) +
+          (pack.note ? '<p class="muted">' + escapeHtml(pack.note) + "</p>" : "") +
+          '<div class="actions">' +
+            '<button type="button" id="btn-start">从第 1 题开始</button>' +
+            '<button type="button" class="secondary" id="btn-random">随机抽一题</button>' +
+          "</div>" +
+        "</section>" +
+        '<section class="work-list"><h3>' + escapeHtml(pack.label) + "</h3>" + items + "</section>";
+      bindSwitcher();
+      document.getElementById("btn-start").onclick = function () {
+        if (ids[0]) location.hash = "#/q/" + encodeURIComponent(ids[0]);
+      };
+      document.getElementById("btn-random").onclick = function () {
+        if (!ids.length) return;
+        var pick = ids[Math.floor(Math.random() * ids.length)];
+        location.hash = "#/q/" + encodeURIComponent(pick);
+      };
+    } catch (err) {
+      if (gen !== renderGen) return;
+      app.innerHTML = '<p class="err">载入失败：' + escapeHtml(err.message) + "</p>";
+    }
+  }
+
+  function circuitBlock(problem) {
+    var fig = figureUrl(problem.figure);
+    var html = "";
+    if (fig) {
+      html += '<div class="circuit-figure"><img src="' + escapeHtml(fig) + '" alt="本题电路图"></div>';
+    }
+    if (problem.circuit) {
+      html += '<div class="circuit"><strong>电路说明</strong>' + escapeHtml(problem.circuit) + "</div>";
+    }
+    if (problem.has_circuit && fig) {
+      html += '<p class="hint">配图裁自题面。若与原件有出入，以原卷为准。不要只凭文字猜连线。</p>';
+    } else if (problem.has_circuit && problem._set === "past") {
+      html += '<p class="hint hint-warn">本题有电路图，本站没有原卷配图。请打开你自己的《CA1往年真题》PDF 对照连线，不要只凭文字猜测。本站不提供该 PDF。</p>';
+    } else if (problem.has_circuit) {
+      html += '<p class="hint hint-warn">本题有电路图，本站没有原卷配图。请打开原卷对照，不要只凭文字猜连线。</p>';
+    } else if (problem._set === "past") {
+      html += '<p class="hint">原卷是扫描件。题面若与印刷稿有出入，以你自己的《CA1往年真题》PDF 为准。本站不提供该 PDF。</p>';
+    } else {
+      html += '<p class="hint">题面若与原件有出入，以原卷为准。请在纸上写清过程，不能使用计算器。</p>';
+    }
+    return html;
+  }
+
+  async function renderQuestion(id) {
+    var gen = ++renderGen;
+    app.innerHTML = '<p class="muted">正在载入题目……</p>';
+    try {
+      var found = await findProblem(id);
+      if (gen !== renderGen) return;
+      var problem = found.problem;
+      var ids = found.pack.problems.map(function (p) { return p.id; });
+      var idx = found.index;
+      var prev = idx > 0 ? ids[idx - 1] : null;
+      var next = idx >= 0 && idx < ids.length - 1 ? ids[idx + 1] : null;
+      var flagged = isFlagged(problem.id);
+      var cardLink = problem.type && TYPE_LABELS[problem.type]
+        ? '<a class="btn secondary span-2" href="#/cards/' + encodeURIComponent(problem.type) + '">查看本题步骤卡</a>'
+        : "";
+      app.innerHTML =
+        '<article class="exam">' +
+          '<p class="meta">' +
+            '<span class="tag">' + escapeHtml(problem.id) + "</span>" +
+            "<span>" + escapeHtml(problem.type_label || "") + "</span>" +
+            (problem.points ? "<span>" + escapeHtml(String(problem.points)) + " 分</span>" : "") +
+            (idx >= 0 ? "<span>第 " + (idx + 1) + " / " + ids.length + " 题</span>" : "") +
+            "<span>" + escapeHtml(problem.set_label || "") + "</span>" +
+            '<span class="flag" id="flag-chip"' + (flagged ? "" : " hidden") + ">会再错</span>" +
+          "</p>" +
+          '<p class="muted">来源：' + escapeHtml(problem.source || problem.set_label || "练习题") + "</p>" +
+          '<div class="question">' + escapeHtml(problem.question || "") + "</div>" +
+          circuitBlock(problem) +
+          '<p class="muted exam-prompt">请在纸上写清结果区和解答区。答案默认隐藏。</p>' +
+          '<div class="actions">' +
+            '<button type="button" class="secondary"' + (prev ? "" : " disabled") + ' id="btn-prev">上一题</button>' +
+            '<button type="button" class="secondary"' + (next ? "" : " disabled") + ' id="btn-next">下一题</button>' +
+            '<button type="button" class="span-2" id="btn-reveal">核对答案</button>' +
+            cardLink +
+            '<button type="button" class="ghost flag-btn" id="btn-flag" aria-pressed="' + (flagged ? "true" : "false") + '">' +
+              (flagged ? "取消「会再错」" : "标为会再错") + "</button>" +
+            '<a class="btn ghost" href="' + setHomeHash(problem._set) + '">返回目录</a>' +
+          "</div>" +
+          '<div id="answer-slot"></div>' +
+        "</article>";
+      document.getElementById("btn-prev").onclick = function () {
+        if (prev) location.hash = "#/q/" + encodeURIComponent(prev);
+      };
+      document.getElementById("btn-next").onclick = function () {
+        if (next) location.hash = "#/q/" + encodeURIComponent(next);
+      };
+      document.getElementById("btn-flag").onclick = function () {
+        var now = toggleFlag(problem.id);
+        this.textContent = now ? "取消「会再错」" : "标为会再错";
+        this.setAttribute("aria-pressed", now ? "true" : "false");
+        var chip = document.getElementById("flag-chip");
+        if (chip) chip.hidden = !now;
+      };
+      document.getElementById("btn-reveal").onclick = function () {
+        revealAnswer(problem, gen);
+      };
+    } catch (err) {
+      if (gen !== renderGen) return;
+      app.innerHTML = '<p class="err">' + escapeHtml(err.message) + '</p><p><a href="#/">返回目录</a></p>';
+    }
+  }
+
+  async function revealAnswer(problem, gen) {
+    var slot = document.getElementById("answer-slot");
+    var btn = document.getElementById("btn-reveal");
+    if (!slot) return;
+    if (btn) btn.disabled = true;
+    slot.innerHTML = '<p class="muted">正在载入参考解法……</p>';
+    try {
+      var pack = await loadAnswers(problem._set);
+      if (gen !== renderGen) return;
+      var ans = pack.answers && pack.answers[problem.id];
+      if (!ans) throw new Error("这道题没有可显示的参考解法。");
+      slot.innerHTML =
+        '<div class="answer-box">' +
+          '<p class="notice">参考解法，不是官方答案</p>' +
+          '<p class="label">' + escapeHtml(ans.label || "参考解法") + "</p>" +
+          '<div class="body">' + escapeHtml(ans.body || "") + "</div>" +
+          (pack.disclaimer ? '<p class="disclaimer">' + escapeHtml(pack.disclaimer) + "</p>" : "") +
+        "</div>";
+      if (btn) btn.textContent = "参考解法已显示";
+      var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      slot.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    } catch (err) {
+      if (gen !== renderGen) return;
+      if (btn) btn.disabled = false;
+      slot.innerHTML = '<p class="err">无法显示参考解法：' + escapeHtml(err.message) + "</p>";
+    }
+  }
+
+  async function renderCards() {
+    var gen = ++renderGen;
+    app.innerHTML = '<p class="muted">正在载入步骤卡……</p>';
+    try {
+      var cards = await loadCards();
+      if (gen !== renderGen) return;
+      var items = cards.map(function (c) {
+        var meta = escapeHtml(c.type_label) + (c.ca1_ref ? " · " + escapeHtml(c.ca1_ref) : "");
+        return listItem("#/cards/" + encodeURIComponent(c.id), "<strong>" + escapeHtml(plainTitle(c.title)) + "</strong>", meta, "阅读");
+      }).join("");
+      app.innerHTML =
+        '<section class="lead">' +
+          "<h2>步骤卡</h2>" +
+          "<p>先读步骤，再去做对应的练习题。卡片讲的是「拿到题之后怎么写」，不能代替你在纸上算。</p>" +
+        "</section>" +
+        '<section class="work-list">' + items + "</section>";
+    } catch (err) {
+      if (gen !== renderGen) return;
+      app.innerHTML = '<p class="err">载入失败：' + escapeHtml(err.message) + "</p>";
+    }
+  }
+
+  async function renderCard(cardId) {
+    var gen = ++renderGen;
+    app.innerHTML = '<p class="muted">正在载入步骤卡……</p>';
+    try {
+      var cards = await loadCards();
+      var sets = await loadAllSets();
+      if (gen !== renderGen) return;
+      var card = null;
+      for (var i = 0; i < cards.length; i++) if (cards[i].id === cardId) card = cards[i];
+      if (!card) throw new Error("没有这张步骤卡。");
+      var related = [];
+      sets.forEach(function (pack) {
+        pack.problems.forEach(function (p) {
+          if (p.type === card.exam_type) related.push(p);
+        });
+      });
+      var past = null;
+      for (var r = 0; r < related.length; r++) {
+        if (related[r]._set === "past") { past = related[r]; break; }
+      }
+      var pick = past || related[0] || null;
+      var jump = pick
+        ? '<button type="button" class="span-2" id="btn-jump">' + (past ? "按此题型做一道往年真题" : "按此题型做一道题") + "</button>"
+        : '<p class="muted">题库里暂时没有这一题型的题目。</p>';
+      app.innerHTML =
+        '<section class="lead">' +
+          '<p class="meta"><span class="tag">步骤卡</span><span>' + escapeHtml(card.type_label) + "</span>" +
+            (card.ca1_ref ? "<span>" + escapeHtml(card.ca1_ref) + "</span>" : "") +
+          "</p>" +
+          '<div class="actions">' + jump +
+            '<a class="btn ghost" href="#/cards">全部步骤卡</a>' +
+            '<a class="btn ghost" href="#/search">查步骤</a>' +
+          "</div>" +
+        "</section>" +
+        '<div class="prose">' + card.html + "</div>" +
+        (card.textbook ? '<p class="muted card-foot">教材参照：' + escapeHtml(card.textbook) + "</p>" : "");
+      var btn = document.getElementById("btn-jump");
+      if (btn && pick) {
+        btn.onclick = function () {
+          location.hash = "#/q/" + encodeURIComponent(pick.id);
+        };
+      }
+    } catch (err) {
+      if (gen !== renderGen) return;
+      app.innerHTML = '<p class="err">' + escapeHtml(err.message) + '</p><p><a href="#/cards">返回步骤卡</a></p>';
+    }
+  }
+
+  function queryTokens(q) {
+    return q.toLowerCase().split(/[\s,，、]+/).filter(Boolean);
+  }
+
+  function cardMatches(card, query, examType) {
+    if (examType && card.exam_type !== examType) return false;
+    var q = query.trim().toLowerCase();
+    if (!q) return true;
+    var tokens = queryTokens(q);
+    if (!tokens.length) return true;
+    if (/[、，,]/.test(query) && tokens.length > 1) {
+      return tokens.some(function (token) { return card.search.indexOf(token) !== -1; });
+    }
+    return tokens.every(function (token) { return card.search.indexOf(token) !== -1; });
+  }
+
+  function resultList(cards) {
+    if (!cards.length) {
+      return '<p class="muted">没有找到匹配的步骤卡。可换个关键词，或先看<a href="#/cards">全部步骤卡</a>。</p>';
+    }
+    return "<h3>检索结果（" + cards.length + "）</h3>" + cards.map(function (c) {
+      var meta = escapeHtml(c.type_label) + (c.ca1_ref ? " · " + escapeHtml(c.ca1_ref) : "");
+      return listItem("#/cards/" + encodeURIComponent(c.id), "<strong>" + escapeHtml(plainTitle(c.title)) + "</strong>", meta, "阅读");
+    }).join("");
+  }
+
+  async function renderSearch() {
+    var gen = ++renderGen;
+    app.innerHTML = '<p class="muted">正在载入步骤卡目录……</p>';
+    try {
+      var cards = await loadCards();
+      if (gen !== renderGen) return;
+      var chips = cards.map(function (c) {
+        return '<button type="button" class="chip" data-type="' + escapeHtml(c.exam_type) + '" aria-pressed="false">' +
+          escapeHtml(c.type_label) + "</button>";
+      }).join("");
+      app.innerHTML =
+        '<section class="lead">' +
+          "<h2>查步骤</h2>" +
+          "<p>按题型或关键词检索步骤卡。这里只查「拿到题之后怎么写」，<strong>不会代写，也不会给出题目答案</strong>。</p>" +
+          '<div class="chip-row" id="type-chips">' +
+            '<button type="button" class="chip" data-type="" aria-pressed="true">全部题型</button>' +
+            chips +
+          "</div>" +
+          '<form class="search-bar" id="search-form" action="#" method="get">' +
+            '<label class="sr-only" for="search-q">关键词</label>' +
+            '<input type="search" id="search-q" name="q" placeholder="例如：补码、半精度、MUX" autocomplete="off" enterkeyhint="search">' +
+            '<button type="submit">检索</button>' +
+          "</form>" +
+        "</section>" +
+        '<section class="work-list" id="search-results"></section>';
+      var input = document.getElementById("search-q");
+      var form = document.getElementById("search-form");
+      var chipBox = document.getElementById("type-chips");
+      var currentType = "";
+      function run() {
+        var box = document.getElementById("search-results");
+        if (!box) return;
+        var matched = cards.filter(function (c) {
+          return cardMatches(c, input.value || "", currentType);
+        });
+        box.innerHTML = resultList(matched);
+      }
+      chipBox.addEventListener("click", function (ev) {
+        var btn = ev.target.closest("button[data-type]");
+        if (!btn) return;
+        currentType = btn.getAttribute("data-type") || "";
+        var all = chipBox.querySelectorAll("button[data-type]");
+        for (var i = 0; i < all.length; i++) {
+          all[i].setAttribute("aria-pressed", all[i] === btn ? "true" : "false");
+        }
+        run();
+      });
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        run();
+      });
+      input.addEventListener("input", run);
+      run();
+    } catch (err) {
+      if (gen !== renderGen) return;
+      app.innerHTML = '<p class="err">载入失败：' + escapeHtml(err.message) + "</p>";
+    }
+  }
+
+  function route() {
+    var parts = parseHash();
+    updateNav(parts);
+    scrollTop();
+    if (!parts.length) return renderHome(DEFAULT_SET);
+    if (parts[0] === "set" && parts[1]) return renderHome(parts[1]);
+    if (parts[0] === "q" && parts[1]) return renderQuestion(parts[1]);
+    if (parts[0] === "cards" && parts[1]) return renderCard(parts[1]);
+    if (parts[0] === "cards") return renderCards();
+    if (parts[0] === "search") return renderSearch();
+    return renderHome(DEFAULT_SET);
+  }
+
+  window.addEventListener("hashchange", route);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", route);
+  else route();
+})();

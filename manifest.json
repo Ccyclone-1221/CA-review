@@ -1,0 +1,31 @@
+{
+  "name": "CA 复习练习台 · 计算机架构复习助手",
+  "short_name": "CA 复习",
+  "description": "计算机架构复习：今日练习、步骤卡、查步骤。答案默认隐藏。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#d4d9d3",
+  "theme_color": "#143329",
+  "icons": [
+    {
+      "src": "icons/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

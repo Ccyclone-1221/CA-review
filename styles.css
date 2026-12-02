@@ -525,6 +525,14 @@ button.flag-btn[aria-pressed="true"] {
   stroke-linecap: round;
 }
 
+.toc-icon {
+  width: 18px;
+  height: 18px;
+  display: block;
+  fill: currentColor;
+  stroke: none;
+}
+
 .exam { padding-bottom: calc(var(--q-bar-h) + 18px); }
 
 .exam-tools {
@@ -709,6 +717,9 @@ a.item:active { background: rgba(28, 74, 56, 0.06); }
   background: var(--elevated);
   border-top: 1px solid var(--line);
 }
+
+.q-bar[hidden],
+.q-bar [hidden] { display: none !important; }
 
 .q-bar-main {
   flex: 1 1 auto;

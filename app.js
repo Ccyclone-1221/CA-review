@@ -458,7 +458,7 @@
   }
 
   function showStatus(html) {
-    if (fadeArmed) return;
+    if (fadeArmed || pageMotion) return;
     app.innerHTML = html;
   }
 
@@ -541,6 +541,8 @@
       window.setTimeout(function () { finishTabLayers(gen); }, TAB_MS + 40);
       return true;
     }
+    if (window.scrollY) scrollTop();
+    app.style.minHeight = hold + "px";
     app.classList.add("page-sliding");
     app.classList.add(slide === "back" ? "dir-back" : "dir-forward");
     app.innerHTML =
@@ -549,9 +551,47 @@
     var pageIn = app.querySelector(".page-in");
     if (pageIn) pageIn.offsetWidth;
     app.classList.add("is-anim");
-    scrollTop();
     window.setTimeout(function () { finishPageSlide(gen); }, PAGE_MS + 40);
     return true;
+  }
+
+  function hideQuestionBar() {
+    var bar = document.getElementById("q-bar");
+    if (bar) bar.hidden = true;
+  }
+
+  function syncQuestionBar(problem, ids, idx, gen) {
+    var bar = document.getElementById("q-bar");
+    if (!bar) return;
+    bar.hidden = false;
+    var prev = idx > 0 ? ids[idx - 1] : null;
+    var next = idx >= 0 && idx < ids.length - 1 ? ids[idx + 1] : null;
+    var prevBtn = document.getElementById("btn-prev");
+    var nextBtn = document.getElementById("btn-next");
+    prevBtn.disabled = !prev;
+    nextBtn.disabled = !next;
+    prevBtn.onclick = prev ? function () {
+      location.hash = "#/q/" + encodeURIComponent(prev);
+    } : null;
+    nextBtn.onclick = next ? function () {
+      location.hash = "#/q/" + encodeURIComponent(next);
+    } : null;
+    document.getElementById("btn-back").setAttribute("href", setHomeHash(problem._set));
+    var card = document.getElementById("btn-card");
+    if (problem.type && TYPE_LABELS[problem.type]) {
+      card.hidden = false;
+      card.setAttribute("href", "#/cards/" + encodeURIComponent(problem.type));
+    } else {
+      card.hidden = true;
+      card.removeAttribute("href");
+    }
+    var reveal = document.getElementById("btn-reveal");
+    reveal.disabled = false;
+    reveal.textContent = "核对答案";
+    reveal.onclick = function () {
+      var exam = viewRoot().querySelector(".exam");
+      revealAnswer(problem, gen, exam);
+    };
   }
 
   function scrollTop() {
@@ -797,6 +837,7 @@
         paintSetList(pack, animate);
         shownSetId = current;
         bindHomeActions(ids);
+        hideQuestionBar();
         return;
       }
       if (!commitView(
@@ -813,6 +854,7 @@
       shownSetId = current;
       bindSwitcher();
       bindHomeActions(ids);
+      hideQuestionBar();
     } catch (err) {
       if (gen !== renderGen) return;
       commitView('<p class="err">载入失败：' + escapeHtml(err.message) + "</p>", gen);
@@ -841,18 +883,10 @@
       var problem = found.problem;
       var ids = found.pack.problems.map(function (p) { return p.id; });
       var idx = found.index;
-      var prev = idx > 0 ? ids[idx - 1] : null;
-      var next = idx >= 0 && idx < ids.length - 1 ? ids[idx + 1] : null;
       var flagged = isFlagged(problem.id);
-      var cardLink = problem.type && TYPE_LABELS[problem.type]
-        ? '<a class="btn secondary" href="#/cards/' + encodeURIComponent(problem.type) + '">查看本题步骤卡</a>'
-        : "";
       var kickerBits = [];
       if (idx >= 0) kickerBits.push("第 " + (idx + 1) + " / " + ids.length + " 题");
       if (problem.type_label) kickerBits.push(escapeHtml(problem.type_label));
-      var leftTri = '<svg class="go-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5.5 5 12l11 6.5z"></path></svg>';
-      var rightTri = '<svg class="go-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5l11 6.5-11 6.5z"></path></svg>';
-      var book = '<svg class="go-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 6.2c2.3-.7 4.4-.2 6.2 1.3V19c-1.9-1.3-4-1.6-6.2-1"></path><path d="M19.5 6.2c-2.3-.7-4.4-.2-6.2 1.3V19c1.9-1.3 4-1.6 6.2-1"></path><path d="M12 7.6v11.3"></path></svg>';
       if (!commitView(
         '<article class="exam">' +
           '<div class="exam-tools">' +
@@ -865,49 +899,25 @@
           '<div class="question">' + escapeHtml(problem.question || "") + "</div>" +
           circuitBlock(problem) +
           '<div id="answer-slot"></div>' +
-          '<div class="q-bar">' +
-            '<div class="q-bar-main">' +
-              '<button type="button" class="btn" id="btn-reveal">核对答案</button>' +
-              cardLink +
-            "</div>" +
-            '<div class="q-bar-nav">' +
-              '<button type="button" class="q-icon" id="btn-prev" aria-label="上一题"' + (prev ? "" : " disabled") + ">" + leftTri + "</button>" +
-              '<a class="q-icon" id="btn-back" href="' + setHomeHash(problem._set) + '" aria-label="返回目录">' + book + "</a>" +
-              '<button type="button" class="q-icon" id="btn-next" aria-label="下一题"' + (next ? "" : " disabled") + ">" + rightTri + "</button>" +
-            "</div>" +
-          "</div>" +
         "</article>",
         gen)) return;
+      syncQuestionBar(problem, ids, idx, gen);
       var exam = viewRoot().querySelector(".exam");
-      var prevBtn = exam.querySelector("#btn-prev");
-      var nextBtn = exam.querySelector("#btn-next");
-      if (prevBtn && prev) {
-        prevBtn.onclick = function () {
-          location.hash = "#/q/" + encodeURIComponent(prev);
-        };
-      }
-      if (nextBtn && next) {
-        nextBtn.onclick = function () {
-          location.hash = "#/q/" + encodeURIComponent(next);
-        };
-      }
       exam.querySelector("#btn-flag").onclick = function () {
         var now = toggleFlag(problem.id);
         this.setAttribute("aria-pressed", now ? "true" : "false");
       };
-      exam.querySelector("#btn-reveal").onclick = function () {
-        revealAnswer(problem, gen, exam);
-      };
     } catch (err) {
       if (gen !== renderGen) return;
+      hideQuestionBar();
       commitView('<p class="err">' + escapeHtml(err.message) + '</p><p><a href="#/">返回目录</a></p>', gen);
     }
   }
 
   async function revealAnswer(problem, gen, exam) {
-    var root = exam || document;
+    var root = exam || viewRoot();
     var slot = root.querySelector("#answer-slot");
-    var btn = root.querySelector("#btn-reveal");
+    var btn = document.getElementById("btn-reveal");
     if (!slot) return;
     if (btn) btn.disabled = true;
     slot.innerHTML = '<p class="muted">正在载入参考解法……</p>';
@@ -942,14 +952,15 @@
       var items = cards.map(function (c) {
         return readRow("#/cards/" + encodeURIComponent(c.id), "<strong>" + escapeHtml(plainTitle(c.title)) + "</strong>");
       }).join("");
-      commitView(
+      if (commitView(
         '<section class="lead title-only">' +
           '<h2 class="page-title">步骤卡</h2>' +
         "</section>" +
         '<section class="work-list">' + items + "</section>",
-        gen);
+        gen)) hideQuestionBar();
     } catch (err) {
       if (gen !== renderGen) return;
+      hideQuestionBar();
       commitView('<p class="err">载入失败：' + escapeHtml(err.message) + "</p>", gen);
     }
   }
@@ -991,6 +1002,7 @@
         '<div class="prose">' + card.html + "</div>" +
         (card.textbook ? '<p class="muted card-foot">教材参照：' + escapeHtml(card.textbook) + "</p>" : ""),
         gen)) return;
+      hideQuestionBar();
       var btn = viewRoot().querySelector("#btn-jump");
       if (btn && pick) {
         btn.onclick = function () {
@@ -999,6 +1011,7 @@
       }
     } catch (err) {
       if (gen !== renderGen) return;
+      hideQuestionBar();
       commitView('<p class="err">' + escapeHtml(err.message) + '</p><p><a href="#/cards">返回步骤卡</a></p>', gen);
     }
   }
@@ -1053,6 +1066,7 @@
         "</section>" +
         '<section class="work-list" id="search-results"></section>',
         gen)) return;
+      hideQuestionBar();
       var root = viewRoot();
       var input = root.querySelector("#search-q");
       var form = root.querySelector("#search-form");
@@ -1084,6 +1098,7 @@
       run();
     } catch (err) {
       if (gen !== renderGen) return;
+      hideQuestionBar();
       commitView('<p class="err">载入失败：' + escapeHtml(err.message) + "</p>", gen);
     }
   }

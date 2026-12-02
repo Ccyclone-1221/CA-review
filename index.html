@@ -1,7 +1,17 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" style="background-color:#143329">
 <head>
   <meta charset="utf-8">
+  <script>
+    (function () {
+      var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var hash = location.hash || "";
+      var deep = /^#\/q\/.+/.test(hash) || /^#\/cards\/.+/.test(hash);
+      var seen = false;
+      try { seen = localStorage.getItem("ca-review:splash-seen") === "1"; } catch (err) { seen = true; }
+      if (reduce || deep || seen) document.documentElement.classList.add("splash-skip");
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#143329">
   <meta name="color-scheme" content="light">
@@ -14,10 +24,25 @@
   <title>CA复习助手</title>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/startup-750x1334.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup-1125x2436.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup-1170x2532.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup-1179x2556.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup-1206x2622.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/startup-828x1792.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup-1242x2688.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup-1284x2778.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup-1290x2796.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup-1320x2868.png">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div id="splash" class="splash" aria-hidden="true">
+    <div class="splash-mast">
+      <p class="splash-title">CA复习助手</p>
+    </div>
+  </div>
   <header class="masthead">
     <div class="masthead-inner">
       <h1><a href="#/">CA复习助手</a></h1>
@@ -81,5 +106,19 @@
     </div>
   </nav>
   <script src="app.js"></script>
+  <script>
+    (function () {
+      var splash = document.getElementById("splash");
+      if (!splash || document.documentElement.classList.contains("splash-skip")) return;
+      try { localStorage.setItem("ca-review:splash-seen", "1"); } catch (err) {}
+      var mast = document.querySelector(".masthead");
+      var height = mast ? mast.getBoundingClientRect().height : 64;
+      splash.style.setProperty("--splash-mast", height + "px");
+      requestAnimationFrame(function () { splash.classList.add("is-on"); });
+      window.setTimeout(function () {
+        if (splash.parentNode) splash.parentNode.removeChild(splash);
+      }, 1000);
+    })();
+  </script>
 </body>
 </html>

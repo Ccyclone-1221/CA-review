@@ -67,6 +67,52 @@ body::before {
   pointer-events: none;
 }
 
+.splash {
+  position: fixed;
+  z-index: 80;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100%;
+  height: 100dvh;
+  background-color: var(--pine);
+  overflow: hidden;
+}
+
+.splash-mast {
+  max-width: var(--shell);
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px 14px;
+}
+
+.splash-title {
+  margin: 0;
+  color: var(--ivory);
+  font-size: 1.4rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  opacity: 0;
+}
+
+html.splash-skip .splash { display: none !important; }
+
+.splash.is-on .splash-title {
+  animation: splash-title 0.32s ease forwards;
+}
+
+.splash.is-on {
+  animation: splash-retract 0.68s cubic-bezier(0.4, 0, 0.2, 1) 0.32s forwards;
+}
+
+@keyframes splash-title {
+  to { opacity: 1; }
+}
+
+@keyframes splash-retract {
+  to { height: var(--splash-mast, 72px); }
+}
+
 ::selection {
   background: #c3d4cb;
   color: var(--ink);
@@ -1120,5 +1166,9 @@ a.item:active { background: rgba(28, 74, 56, 0.06); }
   .add-wrong:active,
   .q-bar .btn:active { transform: none; }
   .set-list.is-sliding .set-heading,
-  .set-list.is-sliding .problem { animation: none !important; }
+  .set-list.is-sliding .problem,
+  .splash,
+  .splash.is-on,
+  .splash.is-on .splash-title { animation: none !important; }
+  html:not(.splash-skip) .splash { display: none !important; }
 }

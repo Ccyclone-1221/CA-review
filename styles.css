@@ -34,17 +34,18 @@
 html, body {
   margin: 0;
   padding: 0;
-  background: var(--canvas);
   color: var(--ink);
 }
 
 html {
+  background-color: var(--pine);
   font-family: var(--font);
   font-size: 17px;
   scrollbar-color: #a3a9a1 var(--canvas);
 }
 
 body {
+  background-color: var(--canvas);
   line-height: 1.65;
   min-height: 100vh;
   min-height: 100dvh;
@@ -52,6 +53,18 @@ body {
   flex-direction: column;
   padding-bottom: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px));
   -webkit-font-smoothing: antialiased;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  z-index: 40;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-top, 0px);
+  background-color: var(--pine);
+  pointer-events: none;
 }
 
 ::selection {
@@ -101,12 +114,24 @@ code {
 }
 
 .masthead {
-  background: var(--pine);
+  background-color: var(--pine);
   color: var(--ivory);
   position: sticky;
   top: 0;
   z-index: 20;
   padding-top: env(safe-area-inset-top, 0px);
+}
+
+.masthead::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 100vh;
+  height: 100dvh;
+  background-color: var(--pine);
+  pointer-events: none;
 }
 
 .masthead-inner,

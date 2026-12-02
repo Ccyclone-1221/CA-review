@@ -515,6 +515,11 @@
     var previous = app.innerHTML;
     var hold = app.offsetHeight;
     app.style.pointerEvents = "";
+    app.classList.remove("tab-fading");
+    app.classList.remove("page-sliding");
+    app.classList.remove("is-anim");
+    app.classList.remove("dir-forward");
+    app.classList.remove("dir-back");
     if (tabFade) {
       app.style.minHeight = hold + "px";
       app.classList.add("tab-fading");
@@ -840,47 +845,55 @@
       var next = idx >= 0 && idx < ids.length - 1 ? ids[idx + 1] : null;
       var flagged = isFlagged(problem.id);
       var cardLink = problem.type && TYPE_LABELS[problem.type]
-        ? '<a class="btn secondary span-2" href="#/cards/' + encodeURIComponent(problem.type) + '">查看本题步骤卡</a>'
+        ? '<a class="btn secondary" href="#/cards/' + encodeURIComponent(problem.type) + '">查看本题步骤卡</a>'
         : "";
       var kickerBits = [];
       if (idx >= 0) kickerBits.push("第 " + (idx + 1) + " / " + ids.length + " 题");
       if (problem.type_label) kickerBits.push(escapeHtml(problem.type_label));
+      var leftTri = '<svg class="go-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5.5 5 12l11 6.5z"></path></svg>';
+      var rightTri = '<svg class="go-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5l11 6.5-11 6.5z"></path></svg>';
+      var book = '<svg class="go-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 6.2c2.3-.7 4.4-.2 6.2 1.3V19c-1.9-1.3-4-1.6-6.2-1"></path><path d="M19.5 6.2c-2.3-.7-4.4-.2-6.2 1.3V19c1.9-1.3 4-1.6 6.2-1"></path><path d="M12 7.6v11.3"></path></svg>';
       if (!commitView(
         '<article class="exam">' +
+          '<div class="exam-tools">' +
+            '<button type="button" class="add-wrong" id="btn-flag" aria-pressed="' + (flagged ? "true" : "false") + '">加错题</button>' +
+          "</div>" +
           '<div class="exam-top">' +
-            "<div>" +
-              '<p class="exam-kicker">' + kickerBits.join(" · ") + "</p>" +
-              '<span class="flag" id="flag-chip"' + (flagged ? "" : " hidden") + ">会再错</span>" +
-            "</div>" +
+            '<p class="exam-kicker">' + kickerBits.join(" · ") + "</p>" +
             scoreHtml(problem.points) +
           "</div>" +
           '<div class="question">' + escapeHtml(problem.question || "") + "</div>" +
           circuitBlock(problem) +
-          '<div class="actions">' +
-            '<button type="button" class="secondary"' + (prev ? "" : " disabled") + ' id="btn-prev">上一题</button>' +
-            '<button type="button" class="secondary"' + (next ? "" : " disabled") + ' id="btn-next">下一题</button>' +
-            '<button type="button" class="span-2" id="btn-reveal">核对答案</button>' +
-            cardLink +
-            '<button type="button" class="ghost flag-btn" id="btn-flag" aria-pressed="' + (flagged ? "true" : "false") + '">' +
-              (flagged ? "取消「会再错」" : "标为会再错") + "</button>" +
-            '<a class="btn ghost" href="' + setHomeHash(problem._set) + '">返回目录</a>' +
-          "</div>" +
           '<div id="answer-slot"></div>' +
+          '<div class="q-bar">' +
+            '<div class="q-bar-main">' +
+              '<button type="button" class="btn" id="btn-reveal">核对答案</button>' +
+              cardLink +
+            "</div>" +
+            '<div class="q-bar-nav">' +
+              '<button type="button" class="q-icon" id="btn-prev" aria-label="上一题"' + (prev ? "" : " disabled") + ">" + leftTri + "</button>" +
+              '<a class="q-icon" id="btn-back" href="' + setHomeHash(problem._set) + '" aria-label="返回目录">' + book + "</a>" +
+              '<button type="button" class="q-icon" id="btn-next" aria-label="下一题"' + (next ? "" : " disabled") + ">" + rightTri + "</button>" +
+            "</div>" +
+          "</div>" +
         "</article>",
         gen)) return;
       var exam = viewRoot().querySelector(".exam");
-      exam.querySelector("#btn-prev").onclick = function () {
-        if (prev) location.hash = "#/q/" + encodeURIComponent(prev);
-      };
-      exam.querySelector("#btn-next").onclick = function () {
-        if (next) location.hash = "#/q/" + encodeURIComponent(next);
-      };
+      var prevBtn = exam.querySelector("#btn-prev");
+      var nextBtn = exam.querySelector("#btn-next");
+      if (prevBtn && prev) {
+        prevBtn.onclick = function () {
+          location.hash = "#/q/" + encodeURIComponent(prev);
+        };
+      }
+      if (nextBtn && next) {
+        nextBtn.onclick = function () {
+          location.hash = "#/q/" + encodeURIComponent(next);
+        };
+      }
       exam.querySelector("#btn-flag").onclick = function () {
         var now = toggleFlag(problem.id);
-        this.textContent = now ? "取消「会再错」" : "标为会再错";
         this.setAttribute("aria-pressed", now ? "true" : "false");
-        var chip = exam.querySelector("#flag-chip");
-        if (chip) chip.hidden = !now;
       };
       exam.querySelector("#btn-reveal").onclick = function () {
         revealAnswer(problem, gen, exam);

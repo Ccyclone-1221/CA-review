@@ -1,7 +1,7 @@
 {
-  "name": "CA 复习练习台 · 计算机架构复习助手",
-  "short_name": "CA 复习",
-  "description": "计算机架构复习：今日练习、步骤卡、查步骤。答案默认隐藏。",
+  "name": "CA复习助手",
+  "short_name": "CA复习助手",
+  "description": "CA复习助手",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",

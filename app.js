@@ -593,13 +593,43 @@
     });
   }
 
-  function itemMeta(p) {
+  function scoreHtml(points) {
+    if (!points) return "";
+    return '<p class="score">' + escapeHtml(String(points)) + '<span class="score-unit">分</span></p>';
+  }
+
+  function paperMark() {
+    return '<span class="paper-mark" title="需对照原卷">***</span>';
+  }
+
+  function needsPaper(problem) {
+    return !!(problem.has_circuit && !figureUrl(problem.figure));
+  }
+
+  function problemKicker(p) {
     var bits = [];
     if (p.type_label) bits.push(escapeHtml(p.type_label));
-    if (p.points) bits.push(escapeHtml(String(p.points)) + " 分");
-    if (p.has_circuit) bits.push(p.figure ? "含电路" : "含电路，需对照原卷");
-    if (p._set === "exercises" && p.source) bits.push(escapeHtml(p.source));
-    return bits.join(" · ");
+    if (p.has_circuit) bits.push("含电路");
+    var text = bits.join(" · ");
+    if (!text && !needsPaper(p)) return "";
+    return '<div class="problem-kicker">' + text + (needsPaper(p) ? paperMark() : "") + "</div>";
+  }
+
+  function problemRow(p, index) {
+    var flag = isFlagged(p.id) ? '<span class="flag">会再错</span>' : "";
+    var href = "#/q/" + encodeURIComponent(p.id);
+    return '<div class="problem">' +
+      '<div class="problem-main">' +
+        '<div class="problem-top">' +
+          '<div class="problem-title"><strong>第 ' + (index + 1) + " 题</strong>" + flag + "</div>" +
+          scoreHtml(p.points) +
+        "</div>" +
+        problemKicker(p) +
+      "</div>" +
+      '<a class="go" href="' + href + '" aria-label="开始这题">' +
+        '<svg class="go-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5l11 6.5-11 6.5z"></path></svg>' +
+      "</a>" +
+    "</div>";
   }
 
   function listItem(href, titleHtml, metaHtml, action) {
@@ -621,26 +651,20 @@
       var current = known ? wanted : DEFAULT_SET;
       var pack = null;
       for (var i = 0; i < sets.length; i++) if (sets[i].id === current) pack = sets[i];
-      var flags = loadFlags();
       var items = pack.problems.map(function (p, index) {
-        var flag = flags.indexOf(p.id) !== -1 ? '<span class="flag">会再错</span>' : "";
-        var title = "<strong>第 " + (index + 1) + " 题</strong>" +
-          '<span class="folio">' + escapeHtml(p.id) + "</span>" + flag;
-        return listItem("#/q/" + encodeURIComponent(p.id), title, itemMeta(p), "开始这题");
+        return problemRow(p, index);
       }).join("");
       var ids = pack.problems.map(function (p) { return p.id; });
       if (!commitView(
-        '<section class="lead">' +
-          "<h2>今日练习 · " + escapeHtml(pack.label) + "</h2>" +
-          "<p>共 " + pack.problems.length + " 道题。先在纸上按考试格式把过程写完，再点「核对答案」。核对看到的是<strong>参考解法，不是官方答案</strong>。</p>" +
+        '<section class="lead practice-home">' +
+          "<h2>今日练习</h2>" +
           renderSwitcher(sets, current) +
-          (pack.note ? '<p class="muted">' + escapeHtml(pack.note) + "</p>" : "") +
           '<div class="actions">' +
-            '<button type="button" id="btn-start">从第 1 题开始</button>' +
+            '<button type="button" id="btn-start">从第一题开始</button>' +
             '<button type="button" class="secondary" id="btn-random">随机抽一题</button>' +
           "</div>" +
         "</section>" +
-        '<section class="work-list"><h3>' + escapeHtml(pack.label) + "</h3>" + items + "</section>",
+        '<section class="work-list"><h3 class="set-heading">' + escapeHtml(pack.label) + "</h3>" + items + "</section>",
         gen)) return;
       bindSwitcher();
       viewRoot().querySelector("#btn-start").onclick = function () {
@@ -666,17 +690,7 @@
     if (problem.circuit) {
       html += '<div class="circuit"><strong>电路说明</strong>' + escapeHtml(problem.circuit) + "</div>";
     }
-    if (problem.has_circuit && fig) {
-      html += '<p class="hint">配图裁自题面。若与原件有出入，以原卷为准。不要只凭文字猜连线。</p>';
-    } else if (problem.has_circuit && problem._set === "past") {
-      html += '<p class="hint hint-warn">本题有电路图，本站没有原卷配图。请打开你自己的《CA1往年真题》PDF 对照连线，不要只凭文字猜测。本站不提供该 PDF。</p>';
-    } else if (problem.has_circuit) {
-      html += '<p class="hint hint-warn">本题有电路图，本站没有原卷配图。请打开原卷对照，不要只凭文字猜连线。</p>';
-    } else if (problem._set === "past") {
-      html += '<p class="hint">原卷是扫描件。题面若与印刷稿有出入，以你自己的《CA1往年真题》PDF 为准。本站不提供该 PDF。</p>';
-    } else {
-      html += '<p class="hint">题面若与原件有出入，以原卷为准。请在纸上写清过程，不能使用计算器。</p>';
-    }
+    if (needsPaper(problem)) html += '<p class="paper-mark" title="需对照原卷">***</p>';
     return html;
   }
 
@@ -695,20 +709,20 @@
       var cardLink = problem.type && TYPE_LABELS[problem.type]
         ? '<a class="btn secondary span-2" href="#/cards/' + encodeURIComponent(problem.type) + '">查看本题步骤卡</a>'
         : "";
+      var kickerBits = [];
+      if (idx >= 0) kickerBits.push("第 " + (idx + 1) + " / " + ids.length + " 题");
+      if (problem.type_label) kickerBits.push(escapeHtml(problem.type_label));
       if (!commitView(
         '<article class="exam">' +
-          '<p class="meta">' +
-            '<span class="tag">' + escapeHtml(problem.id) + "</span>" +
-            "<span>" + escapeHtml(problem.type_label || "") + "</span>" +
-            (problem.points ? "<span>" + escapeHtml(String(problem.points)) + " 分</span>" : "") +
-            (idx >= 0 ? "<span>第 " + (idx + 1) + " / " + ids.length + " 题</span>" : "") +
-            "<span>" + escapeHtml(problem.set_label || "") + "</span>" +
-            '<span class="flag" id="flag-chip"' + (flagged ? "" : " hidden") + ">会再错</span>" +
-          "</p>" +
-          '<p class="muted">来源：' + escapeHtml(problem.source || problem.set_label || "练习题") + "</p>" +
+          '<div class="exam-top">' +
+            "<div>" +
+              '<p class="exam-kicker">' + kickerBits.join(" · ") + "</p>" +
+              '<span class="flag" id="flag-chip"' + (flagged ? "" : " hidden") + ">会再错</span>" +
+            "</div>" +
+            scoreHtml(problem.points) +
+          "</div>" +
           '<div class="question">' + escapeHtml(problem.question || "") + "</div>" +
           circuitBlock(problem) +
-          '<p class="muted exam-prompt">请在纸上写清结果区和解答区。答案默认隐藏。</p>' +
           '<div class="actions">' +
             '<button type="button" class="secondary"' + (prev ? "" : " disabled") + ' id="btn-prev">上一题</button>' +
             '<button type="button" class="secondary"' + (next ? "" : " disabled") + ' id="btn-next">下一题</button>' +

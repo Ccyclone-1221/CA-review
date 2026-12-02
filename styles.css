@@ -105,7 +105,6 @@ code {
 }
 
 .masthead-inner,
-.notice-inner,
 .shell,
 .tabbar-inner {
   max-width: var(--shell);
@@ -136,27 +135,6 @@ code {
   outline-color: var(--ivory);
 }
 
-.subtitle {
-  margin: 4px 0 0;
-  font-size: 0.9rem;
-  color: var(--pine-muted);
-  letter-spacing: 0.03em;
-  line-height: 1.35;
-}
-
-.notice-bar {
-  background: var(--banner);
-  border-bottom: 1px solid var(--line);
-}
-
-.notice-inner {
-  margin: 0 auto;
-  padding-top: 12px;
-  padding-bottom: 12px;
-  font-size: 0.95rem;
-  line-height: 1.55;
-}
-
 .shell {
   padding-top: 22px;
   padding-bottom: 28px;
@@ -172,6 +150,20 @@ code {
   font-weight: 650;
   letter-spacing: 0.01em;
   line-height: 1.3;
+}
+
+.practice-home h2 {
+  font-size: 2rem;
+  line-height: 1.2;
+  margin-bottom: 16px;
+}
+
+.work-list h3.set-heading {
+  margin: 4px 0 6px;
+  font-size: 1.5rem;
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--ink);
 }
 
 .lead p { margin: 0 0 12px; }
@@ -371,6 +363,136 @@ button.flag-btn[aria-pressed="true"] {
   min-width: 4.5rem;
 }
 
+.problem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.work-list .set-heading + .problem,
+.work-list > .problem:first-child {
+  border-top: 1px solid var(--line);
+}
+
+.problem-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.problem-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.problem-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 1.16rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.problem-kicker {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.score {
+  margin: 0;
+  flex: 0 0 auto;
+  color: var(--action);
+  font-size: 1.45rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.score-unit {
+  margin-left: 1px;
+  font-size: 0.68em;
+  font-weight: 650;
+}
+
+.paper-mark {
+  color: var(--action);
+  font-weight: 750;
+  letter-spacing: 0.12em;
+}
+
+.problem-kicker .paper-mark {
+  font-size: 0.95rem;
+  margin-left: 6px;
+}
+
+.go {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--action);
+  color: var(--ivory);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  transition: background-color 160ms ease, transform 120ms ease;
+}
+
+.go:hover {
+  background: var(--action-hover);
+  color: var(--ivory);
+  text-decoration: none;
+}
+
+.go:active {
+  background: var(--action-active);
+  transform: scale(0.94);
+}
+
+.go:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+
+.go-icon {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.exam-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 12px;
+}
+
+.exam-kicker {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.exam-top .flag { margin-top: 4px; }
+.exam-top .flag[hidden] { display: none; }
+
+.exam-top .score { padding-top: 2px; }
+
 .item {
   display: flex;
   flex-direction: column;
@@ -389,7 +511,7 @@ a.item:hover { text-decoration: none; }
   border-top: 1px solid var(--line);
 }
 
-.item:active { background: rgba(28, 74, 56, 0.06); }
+a.item:active { background: rgba(28, 74, 56, 0.06); }
 
 .item-title {
   display: flex;
@@ -626,15 +748,6 @@ a.item:hover { text-decoration: none; }
 
 .err { color: var(--err); }
 
-footer {
-  margin-top: 36px;
-  color: var(--muted);
-  font-size: 0.86rem;
-  line-height: 1.55;
-  border-top: 1px solid var(--line);
-  padding-top: 16px;
-}
-
 .tabbar {
   position: fixed;
   left: 0;
@@ -769,7 +882,9 @@ footer {
   .tabbar.is-switching a,
   .tabbar.is-switching .tab-icon,
   .tab-layer-in.is-shown,
-  .tab-layer-out.is-gone {
+  .tab-layer-out.is-gone,
+  .go {
     transition: none !important;
   }
+  .go:active { transform: none; }
 }

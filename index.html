@@ -7,9 +7,8 @@
       var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       var hash = location.hash || "";
       var deep = /^#\/q\/.+/.test(hash) || /^#\/cards\/.+/.test(hash);
-      var seen = false;
-      try { seen = localStorage.getItem("ca-review:splash-seen") === "1"; } catch (err) { seen = true; }
-      if (reduce || deep || seen) document.documentElement.classList.add("splash-skip");
+      if (reduce || deep) document.documentElement.classList.add("splash-skip");
+      else document.documentElement.classList.add("splash-play");
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -38,16 +37,58 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div id="splash" class="splash" aria-hidden="true">
-    <div class="splash-mast">
-      <p class="splash-title">CA复习助手</p>
-    </div>
-  </div>
   <header class="masthead">
     <div class="masthead-inner">
       <h1><a href="#/">CA复习助手</a></h1>
     </div>
   </header>
+  <script>
+    (function () {
+      var root = document.documentElement;
+      if (!root.classList.contains("splash-play")) return;
+      var mast = document.querySelector(".masthead");
+      var title = mast && mast.querySelector("h1");
+      if (!mast || !title) return;
+      var start = title.getBoundingClientRect();
+      root.classList.add("splash-settle");
+      var end = title.getBoundingClientRect();
+      var dx = (start.left + start.width / 2) - (end.left + end.width / 2);
+      var dy = (start.top + start.height / 2) - (end.top + end.height / 2);
+      var scale = end.width ? start.width / end.width : 2;
+      title.style.transformOrigin = "center center";
+      title.style.transform = "translate(" + dx + "px, " + dy + "px) scale(" + scale + ")";
+      var inner = mast.querySelector(".masthead-inner");
+      var padTop = parseFloat(getComputedStyle(mast).paddingTop) || 0;
+      var natural = inner.getBoundingClientRect().height + padTop;
+      root.style.setProperty("--splash-pad", natural + "px");
+      var finished = false;
+      function finish() {
+        if (finished) return;
+        finished = true;
+        title.style.transition = "none";
+        mast.style.transition = "none";
+        title.style.transform = "";
+        mast.style.height = "";
+        root.classList.remove("splash-play", "splash-settle");
+        title.style.transition = "";
+        mast.style.transition = "";
+        root.style.removeProperty("--splash-pad");
+      }
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          var ease = "1s cubic-bezier(0.4, 0, 0.2, 1)";
+          title.style.transition = "transform " + ease;
+          mast.style.transition = "height " + ease;
+          title.style.transform = "translate(0px, 0px) scale(1)";
+          mast.style.height = natural + "px";
+          title.addEventListener("transitionend", function (event) {
+            if (event.propertyName === "transform") finish();
+          });
+          window.setTimeout(finish, 1100);
+        });
+      });
+    })();
+  </script>
   <div class="shell">
     <main id="app">
       <p class="muted">正在载入……</p>
@@ -106,19 +147,5 @@
     </div>
   </nav>
   <script src="app.js"></script>
-  <script>
-    (function () {
-      var splash = document.getElementById("splash");
-      if (!splash || document.documentElement.classList.contains("splash-skip")) return;
-      try { localStorage.setItem("ca-review:splash-seen", "1"); } catch (err) {}
-      var mast = document.querySelector(".masthead");
-      var height = mast ? mast.getBoundingClientRect().height : 64;
-      splash.style.setProperty("--splash-mast", height + "px");
-      requestAnimationFrame(function () { splash.classList.add("is-on"); });
-      window.setTimeout(function () {
-        if (splash.parentNode) splash.parentNode.removeChild(splash);
-      }, 1000);
-    })();
-  </script>
 </body>
 </html>

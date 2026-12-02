@@ -67,7 +67,15 @@ body::before {
   pointer-events: none;
 }
 
-.splash {
+html.splash-play body {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 14px + 1.75rem + 14px);
+}
+
+html.splash-play.splash-settle body {
+  padding-top: var(--splash-pad);
+}
+
+html.splash-play .masthead {
   position: fixed;
   z-index: 80;
   top: 0;
@@ -75,42 +83,41 @@ body::before {
   right: 0;
   height: 100%;
   height: 100dvh;
-  background-color: var(--pine);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 0;
   overflow: hidden;
 }
 
-.splash-mast {
-  max-width: var(--shell);
-  margin: 0 auto;
-  padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px 14px;
-}
-
-.splash-title {
+html.splash-play .masthead-inner {
+  max-width: none;
+  width: auto;
   margin: 0;
-  color: var(--ivory);
+  padding: 0;
+}
+
+html.splash-play .masthead h1 {
+  width: max-content;
+  font-size: 2.8rem;
+  white-space: nowrap;
+}
+
+html.splash-play.splash-settle .masthead {
+  display: block;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+html.splash-play.splash-settle .masthead-inner {
+  max-width: var(--shell);
+  width: auto;
+  margin: 0 auto;
+  padding: 14px 18px;
+}
+
+html.splash-play.splash-settle .masthead h1 {
   font-size: 1.4rem;
-  font-weight: 650;
-  letter-spacing: 0.02em;
-  line-height: 1.25;
-  opacity: 0;
-}
-
-html.splash-skip .splash { display: none !important; }
-
-.splash.is-on .splash-title {
-  animation: splash-title 0.32s ease forwards;
-}
-
-.splash.is-on {
-  animation: splash-retract 0.68s cubic-bezier(0.4, 0, 0.2, 1) 0.32s forwards;
-}
-
-@keyframes splash-title {
-  to { opacity: 1; }
-}
-
-@keyframes splash-retract {
-  to { height: var(--splash-mast, 72px); }
+  transform-origin: center center;
 }
 
 ::selection {
@@ -1166,9 +1173,32 @@ a.item:active { background: rgba(28, 74, 56, 0.06); }
   .add-wrong:active,
   .q-bar .btn:active { transform: none; }
   .set-list.is-sliding .set-heading,
-  .set-list.is-sliding .problem,
-  .splash,
-  .splash.is-on,
-  .splash.is-on .splash-title { animation: none !important; }
-  html:not(.splash-skip) .splash { display: none !important; }
+  .set-list.is-sliding .problem { animation: none !important; }
+  html.splash-play .masthead,
+  html.splash-play.splash-settle .masthead,
+  html.splash-play.splash-settle .masthead h1 {
+    transition: none !important;
+  }
+  html.splash-play .masthead {
+    position: sticky;
+    z-index: 20;
+    height: auto;
+    display: block;
+    padding-top: env(safe-area-inset-top, 0px);
+    overflow: visible;
+  }
+  html.splash-play .masthead-inner {
+    max-width: var(--shell);
+    margin: 0 auto;
+    padding: 14px 18px;
+  }
+  html.splash-play .masthead h1,
+  html.splash-play.splash-settle .masthead h1,
+  html.splash-play.splash-go .masthead h1 {
+    width: auto;
+    font-size: 1.4rem;
+    transform: none !important;
+  }
+  html.splash-play body,
+  html.splash-play.splash-settle body { padding-top: 0; }
 }
